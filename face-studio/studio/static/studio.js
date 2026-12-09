@@ -53,8 +53,8 @@ function fontFamily(path) {
 function make(kind) {
   const base = { id: uid(), kind };
   switch (kind) {
-    case "image": return { ...base, x: 118, y: 92, w: 230, h: 244, src: null, shape: "cut", cut: 26, radius: 24, zoom: 1, panX: 0, panY: 0,
-      filter: "none", opacity: 1, outline: "#ffe13a", outlineW: 2 };
+    case "image": return { ...base, x: 118, y: 92, w: 230, h: 244, src: null, shape: "rect", cut: 26, radius: 24, zoom: 1, panX: 0, panY: 0,
+      filter: "none", opacity: 1, outline: "#ffe13a", outlineW: 0 };
     case "fill": return { ...base, color: "#16181c" };
     case "grid": return { ...base, step: 24, color: "#ffffff", opacity: 0.05 };
     case "rect": return { ...base, x: 160, y: 200, w: 146, h: 60, shape: "cut", radius: 16, fill: "#0e0f12", fillOpacity: 0.85, stroke: "#ffe13a", strokeW: 2, cut: 12, opacity: 1 };
@@ -586,9 +586,54 @@ function shrinkImage(src, max) {
     im.onerror = () => ok(src); im.src = src;
   });
 }
-function readFile(file) { return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); }); }
+const AFFINITY = /\.(af|afdesign|afphoto|afpub|aftemplate)$/i;
+function isArt(f) { return f.type.startsWith("image/") || AFFINITY.test(f.name); }
+function readFile(file) {
+  if (AFFINITY.test(file.name)) return affinityPreview(file);
+  return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+}
+/* Affinity files carry a flattened PNG of the document; the largest one embedded is used. */
+async function affinityPreview(file) {
+  const b = new Uint8Array(await file.arrayBuffer());
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], end = [0x49, 0x45, 0x4e, 0x44];
+  const at = (i, pat) => pat.every((v, k) => b[i + k] === v);
+  let best = null;
+  for (let i = 0; i < b.length - 8; i++) {
+    if (b[i] !== 0x89 || !at(i, sig)) continue;
+    let j = i + 8;
+    while (j < b.length - 4 && !at(j, end)) j++;
+    if (j >= b.length - 4) break;
+    if (!best || j + 8 - i > best[1] - best[0]) best = [i, j + 8];
+    i = j;
+  }
+  if (!best) { status(`${file.name} has no preview inside. In Affinity, export it as PNG instead.`); return null; }
+  const blob = new Blob([b.slice(best[0], best[1])], { type: "image/png" });
+  return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+}
+/* Sizes an image element to its picture's shape. A square picture as big as the screen fills it;
+   others fit inside the screen, centred on (cx, cy). */
+function fitToPicture(e, src, cx, cy) {
+  return new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => {
+      const nw = im.naturalWidth, nh = im.naturalHeight;
+      if (nw >= S && nh >= S && Math.abs(nw - nh) <= 2) { Object.assign(e, { x: 0, y: 0, w: S, h: S }); return ok(); }
+      const k = Math.min(1, S / Math.max(nw, nh));
+      e.w = Math.round(nw * k); e.h = Math.round(nh * k);
+      e.x = Math.round(Math.min(Math.max((cx ?? S / 2) - e.w / 2, 0), S - e.w));
+      e.y = Math.round(Math.min(Math.max((cy ?? S / 2) - e.h / 2, 0), S - e.h));
+      ok();
+    };
+    im.onerror = () => ok(); im.src = src;
+  });
+}
 function pickFile(e) {
-  $("filePick").onchange = async () => { const f = $("filePick").files[0]; if (f) { e.src = await readFile(f); refresh(); } $("filePick").value = ""; };
+  $("filePick").onchange = async () => {
+    const f = $("filePick").files[0]; $("filePick").value = "";
+    const src = f && await readFile(f); if (!src) return;
+    if (!e.src) await fitToPicture(e, src);
+    e.src = src; commit(); refresh();
+  };
   $("filePick").click();
 }
 function pointer(ev) { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) * S / r.width, (ev.clientY - r.top) * S / r.height]; }
@@ -667,10 +712,10 @@ watch.addEventListener("dragover", (ev) => { ev.preventDefault(); watch.classLis
 watch.addEventListener("dragleave", () => watch.classList.remove("drop"));
 watch.addEventListener("drop", async (ev) => {
   ev.preventDefault(); watch.classList.remove("drop");
-  const f = [...ev.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (!f) return;
-  const src = await readFile(f), [x, y] = pointer(ev), target = hit(x, y);
-  if (target && target.kind === "image") { target.src = src; selected = target.id; refresh(); }
-  else add("image", { src, x: Math.round(x - 115), y: Math.round(y - 122) });
+  const f = [...ev.dataTransfer.files].find(isArt); if (!f) return;
+  const src = await readFile(f), [x, y] = pointer(ev), target = hit(x, y); if (!src) return;
+  if (target && target.kind === "image" && !target.wallpaper) { target.src = src; selected = target.id; commit(); refresh(); }
+  else { const e = { ...make("image"), src }; await fitToPicture(e, src, x, y); add("image", e); }
 });
 
 /* ---------- screens, AOD ---------- */
@@ -939,7 +984,7 @@ $("btnTemplate").onclick = () => {
     m("track", { start: 180, end: 360, color: "#30333a" }),
     m("ticks", { start: 180, end: 360, count: 60, major: 5, color: W }),
     m("ticks", { start: 0, end: 180, count: 12, major: 1, majorLen: 14, majorWidth: 2, color: Y }),
-    m("image", {}),
+    m("image", { shape: "cut", outlineW: 2 }),
     m("rect", { x: 118, y: 226, w: 230, h: 92, cut: 0, fill: "#0e0f12", fillOpacity: 0.84, strokeW: 0 }),
     m("rect", { x: 229, y: 260, w: 8, h: 8, cut: 0, fill: Y, fillOpacity: 1, strokeW: 0 }),
     m("rect", { x: 229, y: 286, w: 8, h: 8, cut: 0, fill: Y, fillOpacity: 1, strokeW: 0 }),

@@ -33,7 +33,7 @@
 <main>
   <aside id="palette">
     <h3>Art &amp; shapes</h3>
-    <button data-add="image">Image <small>or drop a file</small></button>
+    <button data-add="image">Image <small>or drop a PNG or Affinity file</small></button>
     <button data-add="fill">Background colour</button>
     <button data-add="grid">Grid</button>
     <button data-add="rect">Panel</button>
@@ -114,7 +114,7 @@
   <form method="dialog"><h2>Your faces</h2><div id="galleryGrid"></div>
     <menu><button id="galleryImport" type="button" class="tonal">Open a face file…</button><button class="text">Close</button></menu></form>
 </dialog>
-<input id="filePick" type="file" accept="image/*" hidden>
+<input id="filePick" type="file" accept="image/*,.af,.afdesign,.afphoto,.afpub,.aftemplate" hidden>
 <script src="studio.js"></script>
 </body>
 </html>
