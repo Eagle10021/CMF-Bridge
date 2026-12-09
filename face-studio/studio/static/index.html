@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CMF Face Studio</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span>Face Studio</div>
+  <input id="faceName" value="My Face" maxlength="15" title="Face name (15 characters)">
+  <div class="spacer"></div>
+  <button id="btnNew" class="tonal">New</button>
+  <button id="btnGallery" class="tonal">Gallery</button>
+  <button id="btnSave" class="tonal">Save</button>
+  <button id="btnDownload" class="tonal">Download .bin</button>
+  <button id="btnSend" class="filled">Send to watch</button>
+  <div class="menuwrap">
+    <button id="btnMenu" class="icon" title="Menu" aria-haspopup="true">⋮</button>
+    <div id="menu" class="menu" hidden>
+      <label class="menuitem">
+        <span><b>Block Nothing firmware updates</b>
+          <small id="fwState">Checking…</small></span>
+        <input id="fwBlock" type="checkbox" class="switch-input" disabled><span class="switch" aria-hidden="true"></span>
+      </label>
+      <p class="menunote">A permanent rule on your NextDNS profile, so it applies to every device using it, on any network.
+        Nothing X's online features (weather, face store) stay off while it's on.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside id="palette">
+    <h3>Art &amp; shapes</h3>
+    <button data-add="image">Image <small>or drop a file</small></button>
+    <button data-add="fill">Background colour</button>
+    <button data-add="grid">Grid</button>
+    <button data-add="rect">Panel</button>
+    <button data-add="text">Label</button>
+    <button data-add="brackets">Corner brackets</button>
+    <button data-add="stripes">Hazard stripes</button>
+    <button data-add="track">Ring track</button>
+    <button data-add="ticks">Tick scale</button>
+    <h3>Live (drawn by the watch)</h3>
+    <button data-add="hour" class="live">Hours</button>
+    <button data-add="minute" class="live">Minutes</button>
+    <button data-add="second" class="live">Seconds</button>
+    <button data-add="day" class="live">Day of month</button>
+    <button data-add="month" class="live">Month</button>
+    <button data-add="weekday" class="live">Weekday</button>
+    <button data-add="battery" class="live">Battery %</button>
+    <button data-add="ring" class="live">Progress ring</button>
+    <h3>Analog</h3>
+    <button data-add="hand-hour" class="live">Hour hand</button>
+    <button data-add="hand-minute" class="live">Minute hand</button>
+    <button data-add="hand-second" class="live">Second hand</button>
+    <h3>Pictures</h3>
+    <button data-add="pictures" class="live">Picture switcher</button>
+    <h3>Templates</h3>
+    <button id="btnTemplate">Endfield HUD</button>
+  </aside>
+
+  <section id="stage">
+    <div class="tabs">
+      <button class="tab active" data-screen="main">Main</button>
+      <button class="tab" data-screen="aod">Always-on</button>
+      <button id="btnWallpaper" class="text" title="Pick a background picture for this screen">Wallpaper</button>
+      <button id="btnUndo" class="text" title="Undo (Ctrl+Z)">↶</button><button id="btnRedo" class="text" title="Redo (Ctrl+Shift+Z)">↷</button>
+      <button id="btnMakeAod" class="text" title="Replace the always-on screen with a dimmed copy of the main screen">Generate from main</button>
+    </div>
+    <div class="watch"><canvas id="canvas" width="466" height="466"></canvas></div>
+    <div class="previewbar">
+      <button id="btnPreview" class="tonal">Preview in emulator</button>
+      <span id="status"></span>
+    </div>
+    <div id="emuWrap" hidden><img id="emuImg" alt="Emulator render"><small>Rendered by the watch firmware on Phrolova</small></div>
+  </section>
+
+  <aside id="props">
+    <h3>Layers</h3>
+    <ol id="layers"></ol>
+    <h3>Properties</h3>
+    <div id="fields"><p class="hint">Select something on the watch, or add an element.</p></div>
+  </aside>
+</main>
+
+<dialog id="sendDialog">
+  <form method="dialog">
+    <h2>Send to watch</h2>
+    <div class="slothead"><b>Face to replace</b><button id="slotRefresh" type="button" class="text">Load from phone</button></div>
+    <small id="slotNote">Pick a face on your watch to replace.</small>
+    <div id="slotGrid"></div>
+    <label>Face id <input id="oldId" type="number" value="0" min="0"><small>Filled in when you pick above. 0 = a free slot.</small></label>
+    <fieldset>
+      <legend>Send through</legend>
+      <label><input type="radio" name="route" value="phone" checked> Phone app (Tailscale)</label>
+      <label><input type="radio" name="route" value="laptop"> This laptop's Bluetooth</label>
+    </fieldset>
+    <label>Phone address <input id="phoneUrl" placeholder="http://lynx:47191" value="http://lynx:47191"></label>
+    <label>Phone token <input id="phoneToken" type="password" autocomplete="off" placeholder="CMF Bridge: watch settings, Face Studio token"></label>
+    <menu><button value="cancel" class="text">Cancel</button><button id="sendGo" value="go" class="filled">Send</button></menu>
+  </form>
+</dialog>
+<dialog id="wallDialog">
+  <form method="dialog">
+    <h2 id="wallTitle">Wallpaper</h2>
+    <div id="wallFolders" class="chips"></div>
+    <div id="wallGrid"></div>
+    <menu><button id="wallRemove" type="button" class="text">Remove wallpaper</button><button id="wallUpload" type="button" class="tonal">Upload…</button><button class="text">Close</button></menu>
+  </form>
+</dialog>
+<dialog id="gallery">
+  <form method="dialog"><h2>Your faces</h2><div id="galleryGrid"></div>
+    <menu><button id="galleryImport" type="button" class="tonal">Open a face file…</button><button class="text">Close</button></menu></form>
+</dialog>
+<input id="filePick" type="file" accept="image/*" hidden>
+<script src="studio.js"></script>
+</body>
+</html>
