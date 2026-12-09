@@ -194,7 +194,7 @@ class Watch(private val context: Context, private val address: String, private v
     /** Uploads [data]; replaces face [oldId] (0 = a free slot). Returns the new dial id. */
     suspend fun uploadFace(data: ByteArray, oldId: Int, progress: (Float) -> Unit): Int {
         val name = Protocol.faceName(data) ?: error("not a watch-face file")
-        val newId = Protocol.dialId(name)
+        val newId = Protocol.dialIds(name).first { it != oldId }
         pending.clear()
         dataCmd(0x8052, byteArrayOf(0xA5.toByte()), false)
         val r1 = waitFor(setOf(0x0052), 30_000).second

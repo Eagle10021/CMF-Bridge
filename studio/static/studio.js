@@ -760,10 +760,11 @@ async function loadWatchFaces() {
     if (!stockFaces) stockFaces = await (await fetch("stock-faces.json")).json();
     const r = await api("/api/phone-faces", { url: $("phoneUrl").value, token: $("phoneToken").value });
     const full = r.capacity && r.faces.length >= r.capacity;
-    const self = dialId(project.name);
+    const ids = [dialId(project.name), dialId(project.name + "\u0001")];
+    const self = r.faces.find((f) => ids.includes(f.id))?.id ?? ids[0];
     $("slotNote").textContent = r.readAt ? `From your watch, read ${new Date(r.readAt).toLocaleString().replace(/\.$/, "")}` +
       (r.capacity ? ` · ${r.faces.length} of ${r.capacity} used${full ? ", so pick one to replace" : ""}.` : ".")
-      : "Your phone hasn't read the watch yet: open Face Sender and tap Refresh under On your watch.";
+      : "Your phone hasn't read the watch yet: open CMF Bridge and make sure the watch is connected.";
     grid.innerHTML = "";
     const cell = (id, name, sub, img) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "slot" + (Number($("oldId").value) === id ? " on" : "");

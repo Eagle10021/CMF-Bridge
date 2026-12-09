@@ -107,6 +107,9 @@ object Protocol {
         }
     }
 
+    /** Both ids a face can use: updates alternate between them, since the watch refuses to replace a face with the same id. */
+    fun dialIds(seed: String): List<Int> = listOf(dialId(seed), dialId(seed + "\u0001"))
+
     /** Dial id from the face name (FNV-1a over UTF-16 units, as the official app does). */
     fun dialId(seed: String): Int {
         var h = 0x811C9DC5L

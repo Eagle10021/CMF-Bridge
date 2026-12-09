@@ -220,7 +220,8 @@ def dial_id(name):
 
 def name_own_faces(listing):
     """Names faces the watch reports only by number when they match a gallery project."""
-    own = {dial_id(p.stem): p for p in PROJECTS.glob("*.json")}
+    # Updates alternate between two ids per name (see Protocol.dialIds in the phone app).
+    own = {i: p for p in PROJECTS.glob("*.json") for i in (dial_id(p.stem), dial_id(p.stem + "\u0001"))}
     for f in listing.get("faces", []):
         p = own.get(f["id"])
         if p and (not f.get("name") or f["name"].startswith("Face ")):

@@ -19,7 +19,7 @@ from fwkit import wfdl  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 OUTPUTS = [ROOT / "studio" / "static" / "stock-faces.json",
-           ROOT / "android" / "app" / "src" / "main" / "assets" / "stock-faces.json"]
+           ROOT.parent / "app" / "src" / "cmf" / "assets" / "stock-faces.json"]  # CMF Bridge, one level up after the merge
 NAME_FIXES = {"Sun_Circle_AOD": 274}
 
 

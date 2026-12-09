@@ -66,7 +66,7 @@ object WatchFaces {
         val inbox = Store.inbox.value
         val stock = stockIds.map { id ->
             val entry = catalog.optJSONObject(id.toString())
-            val ours = inbox.firstOrNull { it.installedId == id } ?: inbox.firstOrNull { Protocol.dialId(it.name) == id }
+            val ours = inbox.firstOrNull { it.installedId == id } ?: inbox.firstOrNull { id in Protocol.dialIds(it.name) }
             WatchFace(id, entry?.optString("name") ?: ours?.name ?: "Face $id", entry?.optString("group") ?: "",
                 ours?.preview ?: entry?.optString("preview")?.takeIf { it.isNotEmpty() }?.let(::decode), ours != null)
         }

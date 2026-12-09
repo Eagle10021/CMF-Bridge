@@ -356,7 +356,7 @@ private fun DetailPage(face: Face, job: Job, onBack: () -> Unit) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Info("Status", when {
                         face.installedId != 0 -> "On your watch"
-                        WatchFaces.faces.value.any { it.id == Protocol.dialId(face.name) } -> "On your watch"
+                        WatchFaces.faces.value.any { it.id in Protocol.dialIds(face.name) } -> "On your watch"
                         else -> "Not installed yet"
                     })
                     Info("Received", DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(face.received)))

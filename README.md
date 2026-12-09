@@ -4,8 +4,8 @@ Custom watch faces for the CMF Watch Pro 2 (firmware 1.0.0.73).
 
 - **studio/**: a drag-and-drop face editor for Linux, served on `127.0.0.1:47190`. It previews faces on the real
   watch firmware in an emulator, keeps a gallery of saved faces, and can open existing face files as editable copies.
-- **android/**: Face Sender, a phone app that receives faces from the studio over Tailscale and installs them on
-  the watch over Bluetooth.
+- Faces reach the watch through CMF Bridge (the Android app in this repository), which receives them from the
+  studio over Tailscale and installs them over Bluetooth. The earlier Face Sender app was replaced by it.
 - **tools/**: helpers, such as building the stock face catalogue.
 
 ## Running the studio
@@ -18,13 +18,6 @@ uv run --project ~/Claude\ Chats/cmf-watch-utils python server.py
 Needs cmf-watch-utils set up with its emulator runtime, and a stock base face in
 `studio/base/` (not included: it is Nothing's file). Local settings live in `~/.config/face-studio/config.json`
 (`watch_address`, `nextdns_profile`); the NextDNS key sits beside it in `nextdns.key`.
-
-## Building the phone app
-
-```
-cd android
-./gradlew assembleDebug
-```
 
 Not included: Nothing's stock face previews (`stock-faces.json`, rebuilt with `tools/make_stock_assets.py`),
 saved projects and emulator runs.
