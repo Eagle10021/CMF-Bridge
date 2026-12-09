@@ -3,7 +3,7 @@
     <string translatable="false" name="pebble_content_provider">com.getpebble.android.provider</string>
     <string translatable="false" name="app_name">CMF Bridge</string>
     <string translatable="false" name="title_activity_controlcenter">CMF Bridge</string>
-    <string translatable="false" name="about_activity_title">@string/about_activity_title_generic</string>
-    <string translatable="false" name="about_description">@string/about_description_generic</string>
+    <string translatable="false" name="about_activity_title">About CMF Bridge</string>
+    <string translatable="false" name="about_description">A personal companion app for the CMF Watch Pro 2, used instead of Nothing X. It keeps health data on this phone, sends it to Health Connect, and installs faces made in Face Studio.\n\nCMF Bridge is built on Gadgetbridge, the cloudless, copylefted libre replacement for closed source gadget apps, made by the Gadgetbridge community. Nearly everything here is their work; the CMF Bridge additions are the Face Studio receiver, Watch Pro 2 face uploads and the look. Like Gadgetbridge, it is licensed under the AGPL-3.0.</string>
     <string translatable="false" name="gadgetbridge_running">CMF Bridge running</string>
 </resources>

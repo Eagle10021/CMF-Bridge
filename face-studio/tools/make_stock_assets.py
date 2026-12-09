@@ -1,4 +1,4 @@
-"""Builds the stock-face catalogue used by Face Studio and Face Sender.
+"""Builds the stock-face catalogue used by Face Studio and CMF Bridge.
 
 Names come from FMC's stock-dials.json; previews are cut from the stock Watch Pro 2
 face files in FMC's test fixtures. The outputs contain Nothing's own artwork, so they

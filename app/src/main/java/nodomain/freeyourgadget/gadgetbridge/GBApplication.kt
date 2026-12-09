@@ -195,6 +195,7 @@ open class GBApplication : Application() {
         super.onCreate()
         ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycleObserver)
         nodomain.freeyourgadget.gadgetbridge.service.devices.cmfwatchpro.FaceStudio.start(this)
+        nodomain.freeyourgadget.gadgetbridge.service.devices.cmfwatchpro.CmfWeather.start(this)
 
         val environmentSetup = GBEnvironment.isEnvironmentSetup()
 

@@ -1,10 +1,6 @@
 studio/static/stock-faces.json
-android/app/src/main/assets/stock-faces.json
 projects/
 runs/
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
+studio/base/
 __pycache__/
 *.bin

@@ -1,126 +1,178 @@
-Gadgetbridge is hosted on [codeberg.org](https://codeberg.org/Freeyourgadget/Gadgetbridge/).
+# CMF Bridge
 
+**The CMF Watch Pro 2 without Nothing X.** CMF Bridge is an Android app built on
+[Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) that does everything Nothing X does for the watch,
+with no account and no data sent to Nothing. It adds watch-face installing, built-in weather and a Material 3
+Expressive look. This repository also holds **Face Studio**, a watch-face editor for Linux that sends faces straight
+to the phone.
 
-Gadgetbridge
-============
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-a3243b)](LICENSE)
+![Android 7+](https://img.shields.io/badge/Android-7.0%2B-a3243b)
+![Watch: CMF Watch Pro 2](https://img.shields.io/badge/watch-CMF%20Watch%20Pro%202-a3243b)
+[![Built on Gadgetbridge](https://img.shields.io/badge/built%20on-Gadgetbridge-a3243b)](https://gadgetbridge.org)
 
-Gadgetbridge is an Android application which will allow you to use your
-Bluetooth gadgets (mostly wearables like smart watches, but many more) without the vendor's closed source application
-and without the need to create an account and transmit any of your data to the
-vendor's servers.
+## Contents
 
-[Homepage](https://gadgetbridge.org) - [Blog](https://blog.freeyourgadget.org) - <a rel="me" href="https://social.anoxinon.de/@gadgetbridge">Mastodon</a>
+- [What it does](#what-it-does)
+- [What's in this repository](#whats-in-this-repository)
+- [Getting started](#getting-started)
+- [Watch faces](#watch-faces)
+- [Weather](#weather)
+- [Face Studio](#face-studio)
+- [How face uploads work](#how-face-uploads-work)
+- [Building](#building)
+- [Keeping up with Gadgetbridge](#keeping-up-with-gadgetbridge)
+- [Not included](#not-included)
+- [Credits and licence](#credits-and-licence)
 
-[![Donate](https://liberapay.com/assets/widgets/donate.svg)](https://liberapay.com/Gadgetbridge/donate)
+## What it does
 
+| | |
+|---|---|
+| **Health** | Steps, heart rate, SpO2, stress, sleep and workouts are synced from the watch and kept on the phone. They can be shared with Health Connect. |
+| **Notifications and calls** | Notifications from the apps you pick, and incoming calls, show on the watch. |
+| **Watch settings** | All-day SpO2 and stress, heart-rate and SpO2 alerts, raise to wake, alarms, contacts, time format, and the rest of the watch's settings. |
+| **Watch faces** | Lists the faces on the watch with pictures, and installs face files into a free slot or over a face, including one that is already custom. |
+| **Weather** | Fetches weather for where the phone is and sends it to the watch every hour, when you travel, and when the watch connects. No weather app needed. |
+| **Face Studio link** | Faces made in Face Studio on a computer reach the watch through the phone, over the network, without pairing again. |
+| **Look** | Material 3 Expressive with Material You colours, a dim rose-tinted dark theme that is easier on the eyes than pure black, and its own icon. |
 
-[![Translate](https://hosted.weblate.org/widgets/freeyourgadget/-/gadgetbridge/svg-badge.svg)](https://hosted.weblate.org/projects/freeyourgadget/gadgetbridge)
+Everything else Gadgetbridge offers still works. CMF Bridge installs as its own app
+(`nodomain.freeyourgadget.gadgetbridge.cmf`), so it can sit next to a normal Gadgetbridge.
 
-## Download
+## What's in this repository
 
-<a href="https://f-droid.org/app/nodomain.freeyourgadget.gadgetbridge">
-    <img alt="Get it on F-Droid" src="https://gadgetbridge.org/assets/static/get-it-on-fdroid.png" height="60">
-</a>
+| Path | What it is |
+|---|---|
+| `app/src/cmf/` | CMF Bridge's own name, icon, artwork, colours and wording |
+| `app/src/main/.../cmfwatchpro/` | Watch support, with CMF Bridge's additions: `FaceStudio.kt` (face list, installs, the Face Studio receiver), `CmfWeather.kt`, `CmfWatchFacesActivity.kt` |
+| `face-studio/` | Face Studio, the face editor for Linux (see [Face Studio](#face-studio)) |
+| `GADGETBRIDGE.md` | Gadgetbridge's own README |
+| everything else | Gadgetbridge, as upstream ships it |
 
-<a href="https://apt.izzysoft.de/fdroid/index/apk/nodomain.freeyourgadget.gadgetbridge">
-    <img alt="Get it on IzzyOnDroid" src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroidButtonGreyBorder_nofont.png" height="60">
-</a>
+## Getting started
 
-<a href="https://codeberg.org/Freeyourgadget/Gadgetbridge/releases/">
-    <img alt="Get it on Codeberg" src="https://get-it-on.codeberg.org/get-it-on-white-on-black.png" height="60">
-</a>
-<br><br>
+1. **Free the watch from Nothing X.** In Nothing X, remove the watch. Then, in Android's Bluetooth settings, forget
+   it. The watch only talks to one app at a time.
+2. **Install CMF Bridge** (see [Building](#building)) and open it.
+3. **Add the watch.** Tap **+** on the Devices tab and pick the watch. CMF Bridge reads the watch's pairing key
+   itself, so there is no code to type.
+4. **Grant permissions.** It needs notifications, nearby devices, and location. For weather, choose "Allow all the
+   time" for location.
+5. **Set up your profile.** In Settings → About you, enter height, weight, birthday and goals. These feed the
+   calorie and distance numbers.
+6. **Optional: Health Connect.** Settings → External integrations → Health Connect settings.
+7. **Optional: calls.** The watch also has a second Bluetooth link, a headset, for calls. Connect it in Android's
+   Bluetooth settings if you want to answer calls on the watch.
 
-[<img src="https://shields.rbtlog.dev/simple/nodomain.freeyourgadget.gadgetbridge" alt="RB Status">](https://shields.rbtlog.dev/nodomain.freeyourgadget.gadgetbridge)
+To keep the watch connected, it helps to exempt CMF Bridge from battery optimisation.
 
-- [Nightly releases](https://freeyourgadget.codeberg.page/fdroid/repo?fingerprint=CD381ECCC465AB324E21BCC335895615E07E70EE11E9FD1DF3C020C5194F00B2)
-    - Nightly releases are updated more frequently and may be less stable than standard releases, and they are distributed by our F-Droid repository unlike standard releases.
-- [List of changes](https://codeberg.org/Freeyourgadget/Gadgetbridge/src/master/CHANGELOG.md)
+## Watch faces
 
-## Supported Devices
+On the Devices tab, the **watch-face button** on the watch's card opens the list of faces on the watch:
 
-Please see the [Gadgets](https://gadgetbridge.org/gadgets/) page on the website for a complete list of supported devices.
+- **Install a face file** puts a `.bin` face file into a free slot. When the watch is full, you pick a face to
+  replace first.
+- **Tap a face** to replace that one with a file.
+- **Refresh** reads the list from the watch again.
 
-## Features
+Stock faces show Nothing's previews, if the preview catalogue is present (see [Not included](#not-included)).
+Faces from Face Studio show the picture the studio sends with them. Others show their initials.
 
-Please see the [Features](https://gadgetbridge.org/basics/features/) page on the website.
+## Weather
 
-## Authors
+CMF Bridge fetches weather from [Open-Meteo](https://open-meteo.com), which needs no account or key. It sends the
+current conditions, a 6-day forecast and the next 24 hours to the watch. It refreshes:
 
-### Core Team (in order of first code contribution)
+- every hour,
+- when the phone has moved more than 5 km, which it learns from location fixes other apps already asked for, so this
+  costs no extra battery,
+- when the watch connects, if the last update is more than 30 minutes old.
 
-* Andreas Shimokawa
-* Daniele Gobbetti
-* José Rebelo
-* Arjan Schrijver
+Before the location leaves the phone, it is rounded to two decimals (about 1 km). The place name shown on the watch
+comes from Android's own geocoder. Weather apps that send weather to Gadgetbridge, such as Breezy Weather, still
+work alongside it.
 
-### Former Core Contributors (currently inactive)
+## Face Studio
 
-* Carsten Pfeiffer
-* Petr Vaněk
+`face-studio/` is a drag-and-drop editor for Watch Pro 2 faces (firmware 1.0.0.73) that runs on Linux:
 
-### Additional contributors
-* João Paulo Barraca (HPlus)
-* Vitaly Svyastyn (NO.1 F1)
-* Sami Alaoui (Teclast H30)
-* "ladbsoft" (XWatch)
-* Sebastian Kranz (ZeTime)
-* Vadim Kaushan (ID115)
-* "maxirnilian" (Lenovo Watch 9)
-* "ksiwczynski", "mkusnierz", "mamutcho" (Lenovo Watch X Plus)
-* Andreas Böhler (Casio)
-* Jean-François Greffier (Mi Scale 2)
-* Johannes Schmitt (BFH-16)
-* Lukas Schwichtenberg (Makibes HR3)
-* Daniel Dakhno (Fossil Q Hybrid, Fossil Hybrid HR)
-* Gordon Williams (Bangle.js)
-* Pavel Elagin (JYou Y5)
-* Taavi Eomäe (iTag)
-* Erik Bloß (TLW64)
-* Yukai Li (Lefun)
+- previews faces on the real watch firmware in an emulator,
+- keeps a gallery of saved faces,
+- opens existing face files as editable copies,
+- sends finished faces to CMF Bridge.
 
-## Contribute
+It opens in its own window (`face-studio/studio/app.py`, GTK and WebKit) and serves the editor on
+`127.0.0.1:47190`. It needs [cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils) with its emulator
+runtime, and a stock base face in `face-studio/studio/base/`. See [face-studio/README.md](face-studio/README.md).
 
-See CONTRIBUTING.md for the contribution policy of Gadgetbridge.
+**Sending to the watch.** In CMF Bridge, open the watch's settings and copy the **Face Studio token**. In the
+studio, open **Send to watch** and enter the phone's address and the token. The phone listens on port 47191, which
+is meant to be reached over a private network such as Tailscale. Every request except `/ping` needs the token.
 
-Contributions are welcome, be it feedback, bug reports, documentation, translation, research or code. Feel free to work
-on any of the open [issues](https://codeberg.org/Freeyourgadget/Gadgetbridge/issues);
-just leave a comment that you're working on one to avoid duplicated work.
+| Request | Does |
+|---|---|
+| `GET /ping` | Checks that CMF Bridge is running |
+| `GET /watch-faces` | Lists the faces on the watch (JSON), with previews |
+| `POST /refresh` | Asks the watch for its face list again |
+| `POST /face` | Installs the face file in the body; the `X-Old-Id` header gives the face to replace, or 0 for a free slot |
+| `POST /preview` | Saves a PNG picture for the face named in `X-Face-Name`, shown in the app's list |
 
-[Developer documentation](https://gadgetbridge.org/internals/development/project-overview/) - [Support for a new Device](https://gadgetbridge.org/internals/topics/support/) - [New Device Tutorial](https://gadgetbridge.org/internals/development/new-gadget/)
+## How face uploads work
 
-Translations can be contributed via https://hosted.weblate.org/projects/freeyourgadget/gadgetbridge/
+Upstream Gadgetbridge only knows the first Watch Pro's face upload. The Watch Pro 2 needs a different start
+message, and has one rule that tripped up earlier attempts:
 
-## Community
+1. `0x8052` starts the transfer. Then `0x9075` sends 13 bytes: type `3`, the id of the face to replace, the new
+   face's id, and the file size (little-endian).
+2. The watch asks for chunks (`0xa064`), which are sent unencrypted (`0x9064`). It then reports the result (`0xa065`).
+3. `0xa055` returns the installed faces: the number of slots, then each face id.
 
-If you would like to get in touch with other Gadgetbridge users and developers outside of Codeberg, you can do so via:
-* Matrix: [`#gadgetbridge:matrix.org`](https://matrix.to/#/#gadgetbridge:matrix.org)
+A face's id is an FNV-1a hash of its name. **The watch refuses to replace a face with one that has the same id**
+(result code `0x0a`), which is why re-sending an edited face used to fail. CMF Bridge alternates between two ids
+per name, so updating a face always works.
 
-## Do you have further questions or feedback?
+## Building
 
-Feel free to open an issue on our issue tracker, but please:
-- do not use the issue tracker as a forum, do not ask for ETAs and read the issue conversation before posting
-- use the search functionality to ensure that your question wasn't already answered. Don't forget to check the **closed** issues as well!
-- remember that this is a community project, people are contributing in their free time because they like doing so: don't take the fun away! Be kind and constructive.
-- Do not ask for help regarding your own projects, unless they are Gadgetbridge related
+You need JDK 21 and the Android SDK.
 
-## Having problems?
+```sh
+./gradlew assembleCmfDebug
+adb install -r app/build/outputs/apk/cmf/debug/app-cmf-debug.apk
+```
 
-1. Open Gadgetbridge's settings and check the option to write log files
-2. Reproduce the problem you encountered
-3. Check the logfile at /sdcard/Android/data/nodomain.freeyourgadget.gadgetbridge/files/gadgetbridge.log
-4. File an issue at https://codeberg.org/Freeyourgadget/Gadgetbridge/issues/new/choose and possibly provide the logfile
+The `cmf` flavour is what makes it CMF Bridge. It adds network access, which upstream builds leave out, for
+weather and Face Studio.
 
-Alternatively you may use the standard logcat functionality to access the log.
+## Keeping up with Gadgetbridge
 
-## Code Licenses
+Gadgetbridge is the `upstream` remote. To pick up its fixes and new features:
 
-* Gadgetbridge is licensed under the [AGPLv3](LICENSE)
-* Files in app/src/main/java/net/osmand/ and app/src/main/aidl/net/osmand/ are taken from the [OsmAnd](https://osmand.net/) project, licensed under the GPLv3 by OsmAnd BV
-* Files in app/src/main/java/net/e175/klaus/solarpositioning are taken from the [klausbrunner/solarpositioning](https://github.com/klausbrunner/solarpositioning) project, licensed under the MIT license by Klaus A. Brunner
-* Files in app/src/main/java/org/bouncycastle are taken from the [Bouncy Castle](https://www.bouncycastle.org/java.html) project, licensed under the MIT license by The Legion of the Bouncy Castle Inc.
-* Files in app/src/main/java/com/android/nQuant are taken from the [nQuant.android](https://github.com/mcychan/nQuant.android/) project, licensed under the Apache license by Miller Cy Chan
-* Files in app/src/main/java/lineageos/ are taken from the [LineageOS](https://lineageos.org/) platform (formerly CyanogenMod), licensed under the Apache license by The CyanogenMod Project and LineageOS contributors
-* Files in app/src/main/java/org/concentus are taken from the [Concentus](https://github.com/lostromb/concentus) project, licensed under the BSD-3 license by various holding parties
-* Files in GBDaoGenerator/src/de/greenrobot are taken from the [greenDAO](https://codeberg.org/Freeyourgadget/greenDAO) project (Gadgetbridge's fork), licensed under the GPLv3 by Markus Junginger, greenrobot
-* File app/src/main/java/nodomain/freeyourgadget/gadgetbridge/util/SearchPreferenceHighlighter.java is taken from [SearchPreference](https://github.com/ByteHamster/SearchPreference), licensed under the MIT license by ByteHamster
+```sh
+git remote add upstream https://codeberg.org/Freeyourgadget/Gadgetbridge.git   # once
+git fetch upstream && git merge upstream/master
+```
+
+CMF Bridge's changes are mostly in new files and the `cmf` flavour, to keep merges small.
+
+## Not included
+
+Nothing's own artwork stays out of git:
+
+- **Stock face previews**: `app/src/cmf/assets/stock-faces.json` and `face-studio/studio/static/stock-faces.json`.
+  Rebuild both with `face-studio/tools/make_stock_assets.py`. Without them, stock faces show by name only.
+- **Face Studio's base face**: `face-studio/studio/base/`.
+
+Saved projects and emulator runs are also kept out.
+
+## Credits and licence
+
+Nearly all of CMF Bridge is [Gadgetbridge](https://gadgetbridge.org), written by its community. Its README is in
+[GADGETBRIDGE.md](GADGETBRIDGE.md), and its contributors are in [CONTRIBUTORS.rst](CONTRIBUTORS.rst). If CMF Bridge
+is useful to you, consider [supporting Gadgetbridge](https://liberapay.com/Gadgetbridge/donate). Face Studio builds on
+[cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils).
+
+CMF Bridge is not affiliated with Nothing or CMF. Like Gadgetbridge, it is licensed under the
+[GNU AGPL-3.0](LICENSE).
+
+Made with an LLM. No graphics or images were generated.

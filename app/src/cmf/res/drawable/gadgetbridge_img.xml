@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CMF Bridge line drawing (round watch with a heart), shown faintly behind empty lists and on the About page. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="300dp"
+    android:tint="#A07E7E7E"
+    android:viewportWidth="200"
+    android:viewportHeight="300">
+    <path
+        android:pathData="M74,92V30a10,10 0 0 1 10,-10h32a10,10 0 0 1 10,10v62 M74,208v62a10,10 0 0 0 10,10h32a10,10 0 0 0 10,-10v-62 M100,88a62,62 0 1 1 0,124a62,62 0 1 1 0,-124z M100,104a46,46 0 1 1 0,92a46,46 0 1 1 0,-92z M100,172l-17,-16.5a10.5,10.5 0 0 1 14.8,-14.8l2.2,2.2l2.2,-2.2a10.5,10.5 0 0 1 14.8,14.8z"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:strokeColor="#FFFFFF" />
+    <group android:rotation="-30" android:pivotX="100" android:pivotY="150">
+        <path
+            android:pathData="M162,138h8a4,4 0 0 1 4,4v16a4,4 0 0 1 -4,4h-8"
+            android:strokeWidth="5"
+            android:strokeLineJoin="round"
+            android:strokeLineCap="round"
+            android:strokeColor="#FFFFFF" />
+    </group>
+</vector>

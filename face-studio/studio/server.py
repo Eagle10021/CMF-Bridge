@@ -113,7 +113,34 @@ def send_phone(blob, url, token, name, old_id=0):
                                  headers={"Authorization": "Bearer " + token, "X-Face-Name": name, "X-Old-Id": str(int(old_id)),
                                           "Content-Type": "application/octet-stream"})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8", "replace")
+        result = r.read().decode("utf-8", "replace")
+    send_phone_preview(url, token, name)
+    return result
+
+
+def send_phone_preview(url, token, name):
+    """Sends the project's thumbnail, cut to a circle, so CMF Bridge can show the face in its list."""
+    import io
+    import urllib.request
+    from PIL import Image, ImageDraw
+    thumb = PROJECTS / (safe_name(name) + ".png")
+    if not thumb.exists():
+        return
+    size = 160
+    im = Image.open(thumb).convert("RGBA").resize((size, size), Image.LANCZOS)
+    mask = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    out = Image.new("RGBA", (size, size))
+    out.paste(im, (0, 0), mask.resize((size, size), Image.LANCZOS))
+    buf = io.BytesIO()
+    out.save(buf, "PNG", optimize=True)
+    req = urllib.request.Request(url.rstrip("/") + "/preview", data=buf.getvalue(), method="POST",
+                                 headers={"Authorization": "Bearer " + token, "X-Face-Name": urllib.parse.quote(name),
+                                          "Content-Type": "image/png"})
+    try:
+        urllib.request.urlopen(req, timeout=15).close()
+    except OSError:
+        pass  # older CMF Bridge builds have no /preview; the face itself was already sent
 
 
 CONFIG_DIR = Path.home() / ".config" / "face-studio"

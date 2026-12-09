@@ -414,6 +414,7 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
                 // TODO premature to mark as initialized?
                 phase2builder.setDeviceState(GBDevice.State.INITIALIZED);
                 phase2builder.queue();
+                CmfWeather.onWatchConnected();
                 return;
             case BATTERY:
                 final int battery = payload[0] & 0xff;

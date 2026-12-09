@@ -5,7 +5,8 @@ Custom watch faces for the CMF Watch Pro 2 (firmware 1.0.0.73).
 - **studio/**: a drag-and-drop face editor for Linux, served on `127.0.0.1:47190`. It previews faces on the real
   watch firmware in an emulator, keeps a gallery of saved faces, and can open existing face files as editable copies.
 - Faces reach the watch through CMF Bridge (the Android app in this repository), which receives them from the
-  studio over Tailscale and installs them over Bluetooth. The earlier Face Sender app was replaced by it.
+  studio over Tailscale and installs them over Bluetooth, along with a picture for the app's face list. The
+  earlier Face Sender app was replaced by it.
 - **tools/**: helpers, such as building the stock face catalogue.
 
 ## Running the studio

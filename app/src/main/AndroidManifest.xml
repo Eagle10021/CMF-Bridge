@@ -852,6 +852,10 @@
             android:parentActivityName=".activities.debug.DebugActivityV2"
             android:windowSoftInputMode="stateHidden" />
         <activity
+            android:name=".devices.cmfwatchpro.CmfWatchFacesActivity"
+            android:label="Watch faces"
+            android:exported="false" />
+        <activity
             android:name=".activities.AboutActivity"
             android:label="@string/about_activity_title"
             android:parentActivityName=".activities.ControlCenterv2"

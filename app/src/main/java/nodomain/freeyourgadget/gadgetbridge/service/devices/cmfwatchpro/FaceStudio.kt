@@ -176,23 +176,73 @@ object FaceStudio {
     private fun stockIds(): List<Int> =
         prefs.getString("ids", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
 
-    private fun json(): String {
-        val arr = JSONArray()
+    /** A face on the watch; [preview] is a base64 PNG for stock faces, when the catalogue has one. */
+    data class InstalledFace(val id: Int, val name: String, val group: String, val ours: Boolean, val preview: String?)
+
+    /** Installed faces as last reported by the watch, plus the ones added from this phone. */
+    @JvmStatic
+    fun faces(): List<InstalledFace> {
+        if (!::app.isInitialized) return emptyList()
         val stock = stockIds()
         val added = added()
-        for (id in stock) {
+        val list = stock.map { id ->
             val entry = catalog.optJSONObject(id.toString())
             val ownName = added[id]
-            arr.put(JSONObject().put("id", id).put("name", entry?.optString("name") ?: ownName ?: "Face $id")
-                .put("group", entry?.optString("group") ?: "").put("ours", ownName != null).apply {
-                    entry?.optString("preview")?.takeIf { it.isNotEmpty() }?.let { put("preview", it) }
-                })
+            InstalledFace(id, entry?.optString("name") ?: ownName ?: "Face $id", entry?.optString("group") ?: "",
+                ownName != null, entry?.optString("preview")?.takeIf { it.isNotEmpty() } ?: ownName?.let { ownPreview(it) })
         }
-        for ((id, name) in added) if (id !in stock) {
-            arr.put(JSONObject().put("id", id).put("name", name).put("group", "Added by you").put("ours", true))
+        return list + added.filterKeys { it !in stock }.map { (id, name) -> InstalledFace(id, name, "Added by you", true, ownPreview(name)) }
+    }
+
+    /** Picture of a face added from this phone, sent by Face Studio. */
+    private fun previewFile(name: String) = File(app.filesDir, "previews/" + name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + ".png")
+
+    private fun ownPreview(name: String): String? = previewFile(name).takeIf { it.exists() }?.let {
+        android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP)
+    }
+
+    @JvmStatic
+    fun capacity(): Int = if (::app.isInitialized) prefs.getInt("capacity", 0) else 0
+
+    @JvmStatic
+    fun readAt(): Long = if (::app.isInitialized) prefs.getLong("at", 0) else 0
+
+    @JvmStatic
+    fun prefs(): SharedPreferences = prefs
+
+    /** Asks the connected watch for its face list again; false if no watch is connected. */
+    @JvmStatic
+    fun requestList(): Boolean {
+        val sup = support ?: return false
+        if (connectedWatch() == null) return false
+        sup.sendCommand("face list", CmfCommand.FIRMWARE_VERSION_GET)
+        return true
+    }
+
+    /**
+     * Installs a face file on the connected watch, replacing [oldId] (0 = a free slot).
+     * Returns null when the upload has started, otherwise why it could not.
+     */
+    @JvmStatic
+    fun install(data: ByteArray, oldId: Int): String? {
+        val name = faceName(data) ?: return "not a watch-face file"
+        val device = connectedWatch() ?: return "the watch is not connected"
+        val dir = File(app.filesDir, "faces").apply { mkdirs() }
+        val file = File(dir, name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + ".bin")
+        file.writeBytes(data)
+        pendingOldId = oldId
+        GBApplication.deviceService(device).onInstallApp(Uri.fromFile(file), Bundle())
+        return null
+    }
+
+    private fun json(): String {
+        val arr = JSONArray()
+        for (f in faces()) {
+            arr.put(JSONObject().put("id", f.id).put("name", f.name).put("group", f.group).put("ours", f.ours).apply {
+                f.preview?.let { put("preview", it) }
+            })
         }
-        return JSONObject().put("faces", arr).put("readAt", prefs.getLong("at", 0))
-            .put("capacity", prefs.getInt("capacity", 0)).toString()
+        return JSONObject().put("faces", arr).put("readAt", readAt()).put("capacity", capacity()).toString()
     }
 
     // ---- network ---------------------------------------------------------------------------
@@ -240,10 +290,19 @@ object FaceStudio {
 
         when {
             method == "GET" && path == "/watch-faces" -> reply(200, json(), "application/json")
-            method == "POST" && path == "/refresh" -> {
-                val sup = support ?: return reply(503, "watch not connected")
-                sup.sendCommand("face list", CmfCommand.FIRMWARE_VERSION_GET)
-                reply(200, "reading the watch")
+            method == "POST" && path == "/refresh" ->
+                if (requestList()) reply(200, "reading the watch") else reply(503, "watch not connected")
+            method == "POST" && path == "/preview" -> {
+                val name = headers["x-face-name"]?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+                    ?: return reply(400, "X-Face-Name required")
+                val len = headers["content-length"]?.toIntOrNull() ?: return reply(411, "length required")
+                if (len > 512 * 1024) return reply(413, "too large")
+                val data = ByteArray(len); var got = 0
+                while (got < len) { val n = input.read(data, got, len - got); if (n < 0) break; got += n }
+                if (got != len || android.graphics.BitmapFactory.decodeByteArray(data, 0, len) == null) return reply(400, "not an image")
+                previewFile(name).apply { parentFile?.mkdirs() }.writeBytes(data)
+                prefs.edit().putLong("previews", System.currentTimeMillis()).apply()
+                reply(200, "preview saved for $name")
             }
             method == "POST" && path == "/face" -> {
                 val len = headers["content-length"]?.toIntOrNull() ?: return reply(411, "length required")
@@ -251,14 +310,9 @@ object FaceStudio {
                 val data = ByteArray(len); var got = 0
                 while (got < len) { val n = input.read(data, got, len - got); if (n < 0) break; got += n }
                 if (got != len) return reply(400, "short body")
-                val name = faceName(data) ?: return reply(400, "not a watch-face file")
-                val device = connectedWatch() ?: return reply(503, "the watch is not connected to CMF Bridge")
-                val dir = File(app.filesDir, "faces").apply { mkdirs() }
-                val file = File(dir, name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + ".bin")
-                file.writeBytes(data)
-                pendingOldId = headers["x-old-id"]?.toIntOrNull() ?: 0
-                GBApplication.deviceService(device).onInstallApp(Uri.fromFile(file), Bundle())
-                reply(200, "received $name, installing")
+                val problem = install(data, headers["x-old-id"]?.toIntOrNull() ?: 0)
+                if (problem != null) reply(if (problem.startsWith("not a")) 400 else 503, problem)
+                else reply(200, "received ${faceName(data)}, installing")
             }
             else -> reply(404, "not found")
         }

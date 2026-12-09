@@ -199,6 +199,43 @@ public class CmfWatchProCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
+    public List<nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction> getCustomActions() {
+        if (!"cmf".equals(nodomain.freeyourgadget.gadgetbridge.BuildConfig.FLAVOR)) {
+            return super.getCustomActions();
+        }
+        return Collections.singletonList(new nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction() {
+            @NonNull
+            @Override
+            public String getId() {
+                return "cmf_watch_faces";
+            }
+
+            @Override
+            public int getIcon(@NonNull final GBDevice device) {
+                return R.drawable.ic_cmf_watch_face;
+            }
+
+            @NonNull
+            @Override
+            public String getDescription(@NonNull final GBDevice device, @NonNull final Context context) {
+                return "Watch faces";
+            }
+
+            @Override
+            public boolean isVisible(@NonNull final GBDevice device) {
+                return true;
+            }
+
+            @Override
+            public void onClick(@NonNull final GBDevice device, @NonNull final Context context) {
+                final android.content.Intent intent = new android.content.Intent(context, CmfWatchFacesActivity.class);
+                intent.putExtra(GBDevice.EXTRA_DEVICE, device);
+                context.startActivity(intent);
+            }
+        });
+    }
+
+    @Override
     public boolean supportsAppsManagement(@NonNull final GBDevice device) {
         return false; // TODO for watchface management
     }

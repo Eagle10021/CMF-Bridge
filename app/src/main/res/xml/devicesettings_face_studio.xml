@@ -2,7 +2,7 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <EditTextPreference
-        android:icon="@drawable/ic_watchface"
+        android:icon="@drawable/ic_cmf_watch_face"
         android:key="face_studio_token"
         android:title="Face Studio token"
         android:summary="Paste this into Send to watch in Face Studio. The studio reaches the phone on port 47191."
