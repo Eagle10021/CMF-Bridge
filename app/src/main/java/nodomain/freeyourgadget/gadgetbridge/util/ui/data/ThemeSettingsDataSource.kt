@@ -31,7 +31,12 @@ class ThemeSettingsDataSource @Inject constructor(
     /**
      * The selected theme. Missing or unknown values follow the system.
      */
-    fun getTheme(): AppTheme = AppTheme.fromValue(prefs.getString(PREF_THEME, null))
+    fun getTheme(): AppTheme = AppTheme.fromValue(prefs.getString(PREF_THEME, null) ?: defaultTheme())
+
+    /** The CMF build starts in Material You colours where the system offers them. */
+    private fun defaultTheme(): String? =
+        if (nodomain.freeyourgadget.gadgetbridge.BuildConfig.FLAVOR == "cmf" &&
+            com.google.android.material.color.DynamicColors.isDynamicColorAvailable()) AppTheme.DYNAMIC.value else null
 
     fun setTheme(theme: AppTheme) {
         preferences.edit { putString(PREF_THEME, theme.value) }

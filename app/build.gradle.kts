@@ -132,6 +132,12 @@ android {
             dimension = "device_type"
         }
 
+        create("cmf") {
+            dimension = "device_type"
+            applicationIdSuffix = ".cmf"
+            versionNameSuffix = "-cmf"
+        }
+
         create("banglejs") {
             dimension = "device_type"
             applicationId = "com.espruino.gadgetbridge"

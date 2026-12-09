@@ -1,0 +1,266 @@
+/*  Face Studio bridge for CMF watches.
+
+    This file is part of Gadgetbridge.
+
+    Gadgetbridge is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Gadgetbridge is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>. */
+package nodomain.freeyourgadget.gadgetbridge.service.devices.cmfwatchpro
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchProCoordinator
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.util.GB
+import org.json.JSONArray
+import org.json.JSONObject
+import org.slf4j.LoggerFactory
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.SecureRandom
+import kotlin.concurrent.thread
+
+/**
+ * Receives faces from Face Studio over the network and installs them on a connected CMF watch,
+ * and keeps the list of installed faces the watch reports.
+ *
+ * HTTP on [PORT], every request needs "Authorization: Bearer <token>" (device setting
+ * "Face Studio token"):
+ *  - POST /face           body = face .bin, header X-Old-Id = face id to replace (0 = free slot)
+ *  - GET  /watch-faces    installed faces as JSON
+ *  - POST /refresh        asks the watch for its face list again
+ */
+object FaceStudio {
+    private val LOG = LoggerFactory.getLogger(FaceStudio::class.java)
+    const val PORT = 47191
+    const val PREF_TOKEN = "face_studio_token"
+
+    private lateinit var app: Context
+    private var server: ServerSocket? = null
+    private val prefs: SharedPreferences by lazy { app.getSharedPreferences("face_studio", Context.MODE_PRIVATE) }
+    private val catalog: JSONObject by lazy {
+        try { JSONObject(app.assets.open("stock-faces.json").bufferedReader().readText()) } catch (e: Exception) { JSONObject() }
+    }
+
+    /** Old id for the next watch-face upload, set by the receiver just before it starts an install. */
+    @Volatile private var pendingOldId = 0
+
+    @Volatile var support: CmfWatchProSupport? = null
+        private set
+
+    @JvmStatic
+    fun attach(context: Context, support: CmfWatchProSupport) {
+        this.support = support
+        android.util.Log.i("CMFBridge", "Watch support attached")
+        start(context)
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun start(context: Context) {
+        if (server != null || BuildConfig.FLAVOR != "cmf") return
+        app = context.applicationContext
+        try {
+            val s = ServerSocket(PORT)
+            server = s
+            thread(name = "face-studio", isDaemon = true) {
+                try {
+                    while (true) {
+                        val c = s.accept()
+                        thread(isDaemon = true) { c.use { handle(it) } }
+                    }
+                } catch (e: Exception) {
+                    LOG.warn("Face Studio listener stopped", e)
+                    android.util.Log.w("CMFBridge", "Face Studio listener stopped", e)
+                }
+            }
+            LOG.info("Face Studio listener on port {}", PORT)
+            android.util.Log.i("CMFBridge", "Face Studio listener on port $PORT")
+        } catch (e: Exception) {
+            LOG.error("Face Studio listener could not start", e)
+            android.util.Log.e("CMFBridge", "Face Studio listener could not start", e)
+        }
+    }
+
+    // ---- face ids --------------------------------------------------------------------------
+
+    /** Face id from a name (FNV-1a over UTF-16 units, as the official app does). */
+    @JvmStatic
+    fun dialId(seed: String): Int {
+        var h = 0x811C9DC5L
+        for (ch in seed) {
+            h = h xor ch.code.toLong()
+            h = (h * 0x01000193L) and 0xFFFFFFFFL
+        }
+        return (10000 + h % (0x7FFFFFFFL - 10000)).toInt()
+    }
+
+    /** Both ids a face can use: updates alternate, since the watch refuses to replace a face with the same id. */
+    @JvmStatic
+    fun dialIds(name: String): List<Int> = listOf(dialId(name), dialId(name + "\u0001"))
+
+    /** Face name stored in the header and footer of a face file, or null. */
+    @JvmStatic
+    fun faceName(data: ByteArray): String? {
+        if (data.size < 64 || data[4].toInt() != 1 || data[5].toInt() != 0 || data[6].toInt() != 0) return null
+        val name = String(data.copyOfRange(8, 0x17)).substringBefore('\u0000')
+        val tail = String(data.copyOfRange(data.size - 28, data.size - 13)).substringBefore('\u0000')
+        return if (name.isNotEmpty() && name == tail) name else null
+    }
+
+    @JvmStatic
+    fun takeOldId(): Int = pendingOldId.also { pendingOldId = 0 }
+
+    @JvmStatic
+    fun newIdFor(name: String?, oldId: Int): Int =
+        if (name == null) SecureRandom().nextInt(0x7FFF0000) + 10000 else dialIds(name).first { it != oldId }
+
+    // ---- watch events ----------------------------------------------------------------------
+
+    /** Installed-face list (0xa055): byte 3 = capacity, then u32 LE ids from offset 4 (0xffffffff = empty). */
+    @JvmStatic
+    fun onFaceList(payload: ByteArray) {
+        if (!::app.isInitialized) return
+        val ids = mutableListOf<Int>()
+        var off = 4
+        while (off + 4 <= payload.size) {
+            val v = (payload[off].toLong() and 0xff) or ((payload[off + 1].toLong() and 0xff) shl 8) or
+                ((payload[off + 2].toLong() and 0xff) shl 16) or ((payload[off + 3].toLong() and 0xff) shl 24)
+            if (v != 0xFFFFFFFFL) ids += v.toInt()
+            off += 4
+        }
+        val capacity = payload.getOrNull(3)?.toInt()?.and(0xff) ?: 0
+        prefs.edit().putString("ids", ids.joinToString(",")).putLong("at", System.currentTimeMillis())
+            .putInt("capacity", capacity).apply()
+        LOG.info("Watch lists {} faces (capacity {})", ids.size, capacity)
+    }
+
+    @JvmStatic
+    fun onInstalled(newId: Int, name: String?, oldId: Int) {
+        if (!::app.isInitialized) return
+        val added = added().filterKeys { it != oldId && it != newId }.map { "${it.key}|${it.value}" }.toMutableSet()
+        added += "$newId|${name ?: "Face $newId"}"
+        val stock = stockIds().filter { it != oldId }
+        prefs.edit().putStringSet("added", added).putString("ids", stock.joinToString(",")).apply()
+        GB.toast(app, "Installed “${name ?: newId}” on the watch", Toast.LENGTH_LONG, GB.INFO)
+    }
+
+    @JvmStatic
+    fun onFailed(message: String) {
+        LOG.warn("Face install failed: {}", message)
+        if (::app.isInitialized) GB.toast(app, "Face not installed: $message", Toast.LENGTH_LONG, GB.WARN)
+    }
+
+    private fun added(): Map<Int, String> =
+        prefs.getStringSet("added", emptySet()).orEmpty().mapNotNull { e ->
+            e.split("|", limit = 2).takeIf { it.size == 2 }?.let { (id, name) -> id.toIntOrNull()?.let { it to name } }
+        }.toMap()
+
+    private fun stockIds(): List<Int> =
+        prefs.getString("ids", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
+
+    private fun json(): String {
+        val arr = JSONArray()
+        val stock = stockIds()
+        val added = added()
+        for (id in stock) {
+            val entry = catalog.optJSONObject(id.toString())
+            val ownName = added[id]
+            arr.put(JSONObject().put("id", id).put("name", entry?.optString("name") ?: ownName ?: "Face $id")
+                .put("group", entry?.optString("group") ?: "").put("ours", ownName != null).apply {
+                    entry?.optString("preview")?.takeIf { it.isNotEmpty() }?.let { put("preview", it) }
+                })
+        }
+        for ((id, name) in added) if (id !in stock) {
+            arr.put(JSONObject().put("id", id).put("name", name).put("group", "Added by you").put("ours", true))
+        }
+        return JSONObject().put("faces", arr).put("readAt", prefs.getLong("at", 0))
+            .put("capacity", prefs.getInt("capacity", 0)).toString()
+    }
+
+    // ---- network ---------------------------------------------------------------------------
+
+    private fun connectedWatch(): GBDevice? =
+        GBApplication.app().deviceManager.devices.firstOrNull {
+            it.isInitialized && it.deviceCoordinator is CmfWatchProCoordinator
+        }
+
+    /** Token from the watch's device settings; created on first use. */
+    private fun token(): String? {
+        val device = GBApplication.app().deviceManager.devices.firstOrNull { it.deviceCoordinator is CmfWatchProCoordinator }
+            ?: return null
+        val dp = GBApplication.getDeviceSpecificSharedPrefs(device.address)
+        dp.getString(PREF_TOKEN, null)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val t = ByteArray(12).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        dp.edit().putString(PREF_TOKEN, t).apply()
+        return t
+    }
+
+    private fun handle(s: Socket) {
+        s.soTimeout = 30_000
+        val input = BufferedInputStream(s.getInputStream())
+        val headerBytes = ByteArrayOutputStream()
+        var last = 0
+        while (true) {
+            val b = input.read(); if (b < 0) return
+            headerBytes.write(b)
+            last = (last shl 8) or b
+            if (last == 0x0D0A0D0A) break
+            if (headerBytes.size() > 16_384) return
+        }
+        val lines = headerBytes.toString(Charsets.ISO_8859_1.name()).split("\r\n")
+        val (method, path) = lines[0].split(" ").let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "") }
+        val headers = lines.drop(1).mapNotNull { l ->
+            l.indexOf(':').takeIf { it > 0 }?.let { l.substring(0, it).lowercase() to l.substring(it + 1).trim() }
+        }.toMap()
+        fun reply(code: Int, text: String, type: String = "text/plain") {
+            val body = text.toByteArray()
+            s.getOutputStream().write(("HTTP/1.1 $code OK\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray() + body)
+        }
+        if (method == "GET" && path == "/ping") return reply(200, "CMF Bridge ready")
+        val token = token() ?: return reply(503, "no CMF watch added yet")
+        if (headers["authorization"] != "Bearer $token") return reply(401, "wrong token")
+
+        when {
+            method == "GET" && path == "/watch-faces" -> reply(200, json(), "application/json")
+            method == "POST" && path == "/refresh" -> {
+                val sup = support ?: return reply(503, "watch not connected")
+                sup.sendCommand("face list", CmfCommand.FIRMWARE_VERSION_GET)
+                reply(200, "reading the watch")
+            }
+            method == "POST" && path == "/face" -> {
+                val len = headers["content-length"]?.toIntOrNull() ?: return reply(411, "length required")
+                if (len > 8 * 1024 * 1024) return reply(413, "too large")
+                val data = ByteArray(len); var got = 0
+                while (got < len) { val n = input.read(data, got, len - got); if (n < 0) break; got += n }
+                if (got != len) return reply(400, "short body")
+                val name = faceName(data) ?: return reply(400, "not a watch-face file")
+                val device = connectedWatch() ?: return reply(503, "the watch is not connected to CMF Bridge")
+                val dir = File(app.filesDir, "faces").apply { mkdirs() }
+                val file = File(dir, name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + ".bin")
+                file.writeBytes(data)
+                pendingOldId = headers["x-old-id"]?.toIntOrNull() ?: 0
+                GBApplication.deviceService(device).onInstallApp(Uri.fromFile(file), Bundle())
+                reply(200, "received $name, installing")
+            }
+            else -> reply(404, "not found")
+        }
+    }
+}

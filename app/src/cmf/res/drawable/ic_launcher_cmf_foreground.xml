@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CMF Bridge launcher icon: round watch with a heart, hand-drawn vector. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F5D1CF"
+        android:pathData="M44,22h20a3,3 0 0 1 3,3v11h-26v-11a3,3 0 0 1 3,-3z M41,72h26v11a3,3 0 0 1 -3,3h-20a3,3 0 0 1 -3,-3z" />
+    <path android:fillColor="#FDDDE6"
+        android:pathData="M72.5,49h2a2,2 0 0 1 2,2v6a2,2 0 0 1 -2,2h-2z" />
+    <path android:fillColor="#FDDDE6"
+        android:pathData="M54,33a21,21 0 1 1 0,42a21,21 0 1 1 0,-42z" />
+    <path android:fillColor="#6E1426"
+        android:pathData="M54,38a16,16 0 1 1 0,32a16,16 0 1 1 0,-32z" />
+    <path android:fillColor="#FDDDE6"
+        android:pathData="M54,62.5l-7.2,-6.9a4.3,4.3 0 0 1 6.1,-6.1l1.1,1.1l1.1,-1.1a4.3,4.3 0 0 1 6.1,6.1z" />
+</vector>

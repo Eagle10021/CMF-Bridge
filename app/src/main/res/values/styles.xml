@@ -232,7 +232,7 @@
     </style>
 
     <!-- Material 3 dynamic color (Material You) themes -->
-    <style name="GadgetbridgeThemeDynamicLight" parent="Theme.Material3.DynamicColors.Light">
+    <style name="GadgetbridgeThemeDynamicLight" parent="Theme.Material3Expressive.DynamicColors.Light">
         <item name="textColorPrimary">?attr/colorOnSurface</item>
         <item name="textColorSecondary">?attr/colorOnSurfaceVariant</item>
         <item name="elevationOverlayEnabled">false</item>
@@ -304,7 +304,7 @@
         <item name="value_line">?attr/colorOutlineVariant</item>
         <item name="gauge_track">?attr/colorSurfaceContainerHighest</item>
     </style>
-    <style name="GadgetbridgeThemeDynamicDark" parent="Theme.Material3.DynamicColors.Dark">
+    <style name="GadgetbridgeThemeDynamicDark" parent="Theme.Material3Expressive.DynamicColors.Dark">
         <item name="textColorPrimary">?attr/colorOnSurface</item>
         <item name="textColorSecondary">?attr/colorOnSurfaceVariant</item>
         <item name="elevationOverlayEnabled">false</item>

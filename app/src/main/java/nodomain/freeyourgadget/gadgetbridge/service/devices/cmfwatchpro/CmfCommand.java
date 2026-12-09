@@ -63,6 +63,11 @@ public enum CmfCommand {
     DATA_TRANSFER_WATCHFACE_INIT_1_REPLY(0xffff, 0x0052),
     DATA_TRANSFER_WATCHFACE_INIT_2_REPLY(0xffff, 0xa063),
     DATA_TRANSFER_WATCHFACE_INIT_2_REQUEST(0xffff, 0x9063),
+    // Watch Pro 2 and later: u8 3, u32 LE id to replace (0 = free slot), u32 LE new id, u32 LE size
+    DATA_TRANSFER_WATCHFACE_INIT_2_V2_REQUEST(0xffff, 0x9075),
+    DATA_TRANSFER_WATCHFACE_INIT_2_V2_REPLY(0xffff, 0xa075),
+    // Installed watchfaces: byte 3 = capacity, then u32 LE ids (0xffffffff = empty slot)
+    WATCHFACE_LIST(0xffff, 0xa055),
     DO_NOT_DISTURB(0x0099, 0x0001),
     FACTORY_RESET(0x009a, 0x0001),
     FIND_PHONE(0x005b, 0x0001),

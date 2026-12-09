@@ -188,6 +188,7 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         }
 
         dataUploader = new CmfDataUploader(this);
+        FaceStudio.attach(getContext(), this);
 
         characteristicCommandRead = new CmfCharacteristic(btCharacteristicCommandRead, this);
         characteristicCommandWrite = new CmfCharacteristic(btCharacteristicCommandWrite, null);
@@ -492,6 +493,9 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
                 LOG.debug("Got media button {}", deviceEventMusicControl.event);
                 evaluateGBDeviceEvent(deviceEventMusicControl);
                 break;
+            case WATCHFACE_LIST:
+                FaceStudio.onFaceList(payload);
+                return;
             default:
                 LOG.warn("Unhandled command: {}", cmd);
         }

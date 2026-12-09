@@ -83,3 +83,5 @@ __pycache__/
 
 # Kotlin LSP
 kls_database.db
+# Nothing stock face previews (rebuilt with face-studio/tools/make_stock_assets.py)
+app/src/cmf/assets/stock-faces.json

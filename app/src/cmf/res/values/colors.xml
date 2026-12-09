@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_cmf_background">#A3243B</color>
+
+    <!-- Dim dark theme: a rose-tinted mid-dark instead of near-black neutral greys. -->
+    <color name="window_background_dark" type="color">#2A2327</color>
+    <color name="surface_container_lowest_dark" type="color">#241E21</color>
+    <color name="surface_container_low_dark" type="color">#30282C</color>
+    <color name="surface_container_dark" type="color">#352C31</color>
+    <color name="surface_container_high_dark" type="color">#3F353A</color>
+    <color name="surface_container_highest_dark" type="color">#4A3F45</color>
+    <color name="on_surface_variant_dark" type="color">#D6C6CC</color>
+    <color name="primarytext_dark" type="color">#F6EAEE</color>
+    <color name="tertiarytext_dark" type="color">#FF9C8D93</color>
+    <color name="outline_dark" type="color">#9E8F95</color>
+    <color name="outline_variant_dark" type="color">#4A3F45</color>
+    <color name="stat_tile_bg_contrasting_dark" type="color">#30282C</color>
+    <color name="row_separator_dark" type="color">#3F353A</color>
+    <color name="table_header_rule_dark" type="color">#4A3F45</color>
+</resources>
