@@ -358,7 +358,7 @@ function draw() {
     ctx.restore();
   }
 }
-const resizable = (e) => ["image", "rect", "brackets", "stripes", "weekday", "number"].includes(e.kind);
+const resizable = (e) => ["image", "rect", "brackets", "stripes", "weekday", "number", "pictures"].includes(e.kind);
 
 /* ---------- layers and properties ---------- */
 function describe(e) {
@@ -638,6 +638,11 @@ canvas.addEventListener("pointermove", (ev) => {
   else if (e.kind === "number") {
     const k = Math.max(0.2, (drag.start.digit_h + dy) / drag.start.digit_h);
     e.digit_h = Math.round(drag.start.digit_h * k); e.digit_w = Math.round(drag.start.digit_w * k); e.size = Math.round(drag.start.size * k);
+  } else if (ev.shiftKey) {
+    // Shift keeps the starting aspect ratio, following whichever axis moved further.
+    const sw = drag.start.w, sh = drag.start.h;
+    const k = Math.max(8 / sw, 4 / sh, Math.abs(dx) / sw > Math.abs(dy) / sh ? (sw + dx) / sw : (sh + dy) / sh);
+    e.w = Math.round(sw * k); e.h = Math.round(sh * k);
   } else { e.w = Math.max(8, drag.start.w + dx); e.h = Math.max(4, drag.start.h + dy); }
   draw();
 });
