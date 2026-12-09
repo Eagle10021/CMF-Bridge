@@ -209,8 +209,26 @@ face format library and firmware emulator) and on the stock face catalogue from
 ## How this was made
 
 CMF Bridge and Face Studio were developed with the help of an LLM (Claude, by Anthropic), working with the project's
-author on their own watch, phone and computers. The author directed the work, made the decisions and tested on the
-real watch. The LLM did much of the investigation and wrote most of the new code. Its part:
+author on their own watch, phone and computers. The author, a computer engineering student, followed and understood the technical
+side throughout, directed the work, made the decisions and tested on the real watch. The LLM did much of the investigation and wrote most of the new code.
+
+**The author's part.** The ideas and direction came from the author, who also worked out how to fix several problems
+and steered the LLM towards those fixes. Where the LLM got stuck and could not work out a fix on its own, the author
+showed it how to solve the problem, often by trying things on the real watch and phone. For example:
+
+- the project itself: custom faces for a watch its maker stopped updating, and then replacing Nothing X altogether
+  so no company app tracks the watch;
+- forking Gadgetbridge and building the face tools into it, instead of keeping a separate sender app, so faces no
+  longer needed a fresh pairing each time;
+- spotting that the face shown on the watch could be overwritten, which helped pin down the real reason uploads
+  were refused (a repeated face id, not the face being on screen);
+- keeping the emulated watch awake through its screen-timeout setting, and blocking Nothing's update servers so
+  firmware updates cannot replace the version the faces are built for;
+- what the app should feel like: Material 3 Expressive without going overboard, a dim dark theme instead of pure
+  black, simpler menus, weather every hour, the crown drawn where it really is, and Affinity art dropped straight
+  into Face Studio.
+
+**The LLM's part:**
 
 - **Backing up the watch.** Before anything was written to the watch, the LLM used cmf-watch-utils to make a full,
   verified dump of the watch's NOR flash (firmware 1.0.0.73) as a recovery backup. It did this read-only and
