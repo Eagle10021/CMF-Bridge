@@ -8,6 +8,7 @@ import io
 import json
 import urllib.parse
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -23,6 +24,8 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 PROJECTS = HERE.parent / "projects"
 UTILS = Path.home() / "Claude Chats" / "cmf-watch-utils"
+# Launched from the app menu, PATH lacks ~/.local/bin, so uv is looked up there too.
+UV = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
 def _watch_address():
     """Watch Bluetooth address from ~/.config/face-studio/config.json ("watch_address")."""
     try:
@@ -71,7 +74,7 @@ def emulate(blob):
         face.write_bytes(blob)
         shutil.rmtree(out, ignore_errors=True)
         proc = subprocess.Popen(
-            ["uv", "run", "cmf-watch-utils", "emu", "run", "--fixtures", "fixtures", "--watch-face", str(face),
+            [UV, "run", "cmf-watch-utils", "emu", "run", "--fixtures", "fixtures", "--watch-face", str(face),
              "--qemu", "runtime/qemu-system-arm", "--rom", "runtime/compat.bin", "--headless",
              "--seconds", "22", "--output", str(out)],
             cwd=UTILS, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -99,7 +102,7 @@ def flash(blob, old_id):
     with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
         f.write(blob)
     subprocess.run(["bluetoothctl", "disconnect", WATCH], capture_output=True, timeout=15)
-    out = subprocess.run(["uv", "run", "python", "tools/cmf_watch.py", "--address", WATCH, "wf-flash",
+    out = subprocess.run([UV, "run", "python", "tools/cmf_watch.py", "--address", WATCH, "wf-flash",
                           "--file", f.name, "--old-id", str(int(old_id))],
                          cwd=UTILS, capture_output=True, text=True, timeout=900)
     Path(f.name).unlink(missing_ok=True)

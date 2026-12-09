@@ -29,6 +29,19 @@ function uid() { return Math.random().toString(36).slice(2, 9); }
 function blankProject() { return { name: "My Face", screens: { main: [{ id: uid(), kind: "fill", color: "#000000" }], aod: [] } }; }
 function els() { return project.screens[screen]; }
 function sel() { return els().find((e) => e.id === selected) || null; }
+/* Extra items picked with Ctrl-click; `selected` stays the one whose properties show. */
+const extra = new Set();
+function group() { const ids = new Set([selected, ...extra]); return els().filter((e) => ids.has(e.id)); }
+function pickOnly(id) { selected = id; extra.clear(); }
+/* Ctrl-click: adds the item to the selection, or takes it out if it was already in. */
+function toggleSel(id) {
+  if (!id) return;
+  if (id === selected) { const next = [...extra].find((x) => els().some((e) => e.id === x)); if (next) extra.delete(next); selected = next || null; }
+  else if (extra.has(id)) extra.delete(id);
+  else { if (selected) extra.add(selected); selected = id; }
+  const n = group().length; if (n > 1) status(`${n} selected: drag one to move them together, or use the arrow keys.`);
+}
+const movable = (e) => "x" in e && !["track", "ticks", "ring", "hand"].includes(e.kind);
 function status(t) { $("status").textContent = t; }
 
 /* ---------- fonts ---------- */
@@ -333,7 +346,7 @@ function drawLive(c, e) {
 function duplicate(e) {
   const c = JSON.parse(JSON.stringify(e)); c.id = uid(); c.wallpaper = false;
   if ("x" in c) { c.x += 12; c.y += 12; }
-  els().splice(els().indexOf(e) + 1, 0, c); selected = c.id; commit(); refresh();
+  els().splice(els().indexOf(e) + 1, 0, c); pickOnly(c.id); commit(); refresh();
 }
 function render(c, list, withLive) {
   c.clearRect(0, 0, S, S);
@@ -350,11 +363,12 @@ function draw() {
     if (guides.h) { ctx.moveTo(0, C + 0.5); ctx.lineTo(S, C + 0.5); }
     ctx.stroke(); ctx.restore();
   }
-  const e = sel(), b = e && bounds(e);
-  if (b) {
-    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "#ffb0c8"; ctx.lineWidth = 1.5;
+  const many = group();
+  for (const e of many) {
+    const b = bounds(e); if (!b) continue;
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = e.id === selected ? "#ffb0c8" : "#c58aa6"; ctx.lineWidth = 1.5;
     ctx.strokeRect(b[0] - 0.5, b[1] - 0.5, b[2] + 1, b[3] + 1);
-    if (resizable(e)) { ctx.setLineDash([]); ctx.fillStyle = "#ffb0c8"; ctx.fillRect(b[0] + b[2] - 5, b[1] + b[3] - 5, 10, 10); }
+    if (many.length === 1 && resizable(e)) { ctx.setLineDash([]); ctx.fillStyle = "#ffb0c8"; ctx.fillRect(b[0] + b[2] - 5, b[1] + b[3] - 5, 10, 10); }
     ctx.restore();
   }
 }
@@ -413,7 +427,7 @@ function refreshLayers() {
   const ol = $("layers"); ol.innerHTML = "";
   [...els()].reverse().forEach((e) => {
     const li = document.createElement("li"); li.draggable = true;
-    li.className = (e.id === selected ? "sel " : "") + (LIVE.has(e.kind) ? "live " : "") + (e.hidden ? "off" : "");
+    li.className = (e.id === selected || extra.has(e.id) ? "sel " : "") + (LIVE.has(e.kind) ? "live " : "") + (e.hidden ? "off" : "");
     li.innerHTML = `<button class="eye" title="${e.hidden ? "Show" : "Hide"}">${e.hidden ? ICON.eyeOff : ICON.eye}</button>
       <canvas class="thumb" width="72" height="72"></canvas>
       <span class="kind"><b></b><small></small></span>
@@ -423,10 +437,10 @@ function refreshLayers() {
     const cv = li.querySelector("canvas"); cv.dataset.id = e.id; paintThumb(cv, e);
     li.onclick = (ev) => {
       const t = ev.target.closest("button")?.title, list = els();
-      if (t === "Delete") { list.splice(list.indexOf(e), 1); if (selected === e.id) selected = null; }
+      if (t === "Delete") { list.splice(list.indexOf(e), 1); extra.delete(e.id); if (selected === e.id) selected = null; }
       else if (t === "Hide" || t === "Show") e.hidden = !e.hidden;
       else if (t === "Duplicate") return duplicate(e);
-      else { selected = e.id; return refresh(); }
+      else { if (ev.ctrlKey || ev.metaKey) toggleSel(e.id); else pickOnly(e.id); return refresh(); }
       commit(); refresh();
     };
     li.ondragstart = (ev) => { dragId = e.id; ev.dataTransfer.effectAllowed = "move"; li.classList.add("dragging"); };
@@ -568,7 +582,7 @@ function refresh() { draw(); refreshLayers(); refreshFields(); }
 function add(kind, extra) {
   const e = { ...make(kind), ...extra };
   if (e.kind === "fill") els().unshift(e); else els().push(e);
-  selected = e.id; commit(); refresh(); return e;
+  pickOnly(e.id); commit(); refresh(); return e;
 }
 document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
   const e = add(b.dataset.add);
@@ -658,11 +672,18 @@ function hit(x, y) {
 }
 canvas.addEventListener("pointerdown", (ev) => {
   const [x, y] = pointer(ev), cur = sel(), b = cur && bounds(cur);
-  if (cur && b && resizable(cur) && Math.abs(x - (b[0] + b[2])) < 9 && Math.abs(y - (b[1] + b[3])) < 9) {
+  if (cur && b && group().length === 1 && resizable(cur) && Math.abs(x - (b[0] + b[2])) < 9 && Math.abs(y - (b[1] + b[3])) < 9) {
     drag = { mode: "resize", e: cur, x, y, start: { ...cur } };
   } else {
-    const e = hit(x, y); selected = e ? e.id : null;
-    if (e && !["track", "ticks", "ring", "hand"].includes(e.kind)) drag = { mode: "move", e, x, y, ox: e.x, oy: e.y };
+    const e = hit(x, y);
+    if (ev.ctrlKey || ev.metaKey) toggleSel(e && e.id);
+    else if (!e || !group().some((g) => g.id === e.id)) pickOnly(e ? e.id : null);
+    else if (e.id !== selected) { extra.delete(e.id); if (selected) extra.add(selected); selected = e.id; }  // keeps the group, drags all of it
+    const inGroup = e && group().some((g) => g.id === e.id);
+    if (inGroup && movable(e)) {
+      const members = group().filter(movable).map((g) => ({ g, ox: g.x, oy: g.y }));
+      drag = { mode: "move", e, x, y, ox: e.x, oy: e.y, members };
+    }
     refresh();
   }
   canvas.setPointerCapture(ev.pointerId);
@@ -670,7 +691,10 @@ canvas.addEventListener("pointerdown", (ev) => {
 canvas.addEventListener("pointermove", (ev) => {
   if (!drag) return;
   const [x, y] = pointer(ev), dx = Math.round(x - drag.x), dy = Math.round(y - drag.y), e = drag.e;
-  if (drag.mode === "move") {
+  if (drag.mode === "move" && drag.members.length > 1) {
+    for (const m of drag.members) { m.g.x = m.ox + dx; m.g.y = m.oy + dy; }
+    guides = null;
+  } else if (drag.mode === "move") {
     e.x = drag.ox + dx; e.y = drag.oy + dy; guides = null;
     const b = bounds(e);
     if (b && !ev.altKey) {
@@ -703,9 +727,15 @@ document.addEventListener("keydown", (ev) => {
     ev.preventDefault(); return moveLayer(e, els().indexOf(e) + (ev.key === "]" ? 1 : -1));
   }
   const step = ev.shiftKey ? 10 : 1, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-  if (moves[ev.key] && "x" in e) { e.x += moves[ev.key][0]; e.y += moves[ev.key][1]; ev.preventDefault(); refresh(); }
-  if (moves[ev.key]) commitSoon();
-  if (ev.key === "Delete") { els().splice(els().indexOf(e), 1); selected = null; commit(); refresh(); }
+  if (moves[ev.key]) {
+    for (const g of group()) if ("x" in g) { g.x += moves[ev.key][0]; g.y += moves[ev.key][1]; }
+    ev.preventDefault(); refresh(); commitSoon();
+  }
+  if (ev.key === "Delete") {
+    const gone = new Set(group().map((g) => g.id)), list = els();
+    for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i].id)) list.splice(i, 1);
+    pickOnly(null); commit(); refresh();
+  }
 });
 const watch = document.querySelector(".watch");
 watch.addEventListener("dragover", (ev) => { ev.preventDefault(); watch.classList.add("drop"); });
@@ -721,7 +751,7 @@ watch.addEventListener("drop", async (ev) => {
 /* ---------- screens, AOD ---------- */
 document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
-  screen = t.dataset.screen; selected = null; refresh();
+  screen = t.dataset.screen; pickOnly(null); refresh();
 });
 function dim(hex, k = 0.68) {
   const n = parseInt(hex.slice(1), 16), f = (v) => Math.round(v * k).toString(16).padStart(2, "0");
