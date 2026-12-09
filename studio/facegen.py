@@ -33,6 +33,19 @@ SOURCES = {
     "month": (0x15, 12), "day": (0x17, 31), "weekday": (0x18, 7), "battery": (0x24, 100),
 }
 WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+# hand angle sources (second 0x12 sweeps smoothly); every stock hand declares max 60
+HAND_SOURCES = {"hour": 0x0A, "minute": 0x0E, "second": 0x12, "second_tick": 0x0F}
+# picture switchers: the firmware shows images[value % count]
+PICK_SOURCES = {"weekday": (0x18, 7), "month": (0x15, 12), "ampm": (0x13, 2), "hour": (0x01, 12)}
+
+
+def data_image(url):
+    import base64
+    return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[-1]))).convert("RGBA")
+
+
+def has_alpha(img):
+    return img.getchannel("A").getextrema()[0] < 255
 
 
 def rgb(hexstr):
@@ -105,6 +118,19 @@ def build_widget(wd, res):
                                                          wd.get("color", "#ffffff"), 0x01) + b"\0\0"
         spec = struct.pack("<iihhH", 0, maximum, int(wd["start"] * 10), int(wd["end"] * 10), wd.get("width", 12))
         return node(0x81, children=[node(0x01, sv), node(0x5B, spec + bytes.fromhex("010068"))])
+    if kind == "hand":
+        img = data_image(wd["image"])
+        px, py = int(wd["px"]), int(wd["py"])
+        x, y = round(wd.get("cx", SIZE / 2) - px), round(wd.get("cy", SIZE / 2) - py)
+        st = image_struct(res, [resource(img, 5)], x, y, meta(0, 0, HAND_SOURCES[wd["source"]], 60))
+        return node(0x70, children=[st, node(0x05, struct.pack("<BHH", 1, px, py))])
+    if kind == "pictures":
+        source, count = PICK_SOURCES[wd["source"]]
+        w, h = int(wd["w"]), int(wd["h"])
+        imgs = [data_image(u).resize((w, h)) if u else Image.new("RGBA", (w, h)) for u in wd["images"][:count]]
+        imgs += [Image.new("RGBA", (w, h))] * (count - len(imgs))
+        cf = 5 if any(has_alpha(i) for i in imgs) else 4
+        return node(0x30, children=[image_struct(res, [resource(i, cf) for i in imgs], wd["x"], wd["y"], meta(w, h, source, count))])
     raise ValueError("unknown widget type %r" % kind)
 
 

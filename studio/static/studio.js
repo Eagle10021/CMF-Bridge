@@ -2,7 +2,7 @@
 const S = 466, C = S / 2;
 const $ = (id) => document.getElementById(id);
 const canvas = $("canvas"), ctx = canvas.getContext("2d");
-const LIVE = new Set(["number", "weekday", "ring"]);
+const LIVE = new Set(["number", "weekday", "ring", "hand", "pictures"]);
 const SAMPLE = { hour: "10", hour12: "10", hour24: "22", minute: "08", second: "42", day: "09", month: "12", battery: "87" };
 const SOURCE_LABEL = { hour: "Hours", hour12: "Hours (12h ring)", hour24: "Hours (24h)", minute: "Minutes", second: "Seconds",
   day: "Day of month", month: "Month", battery: "Battery %" };
@@ -66,6 +66,13 @@ function make(kind) {
       width: 1, majorWidth: 2, color: "#eef0f2" };
     case "ring": return { ...base, source: "minute", d: 448, width: 16, start: 180, end: 360, color: "#eef0f2" };
     case "weekday": return { ...base, x: 180, y: 366, w: 106, h: 32, size: 22, font: defaultFont, color: "#ffe13a" };
+    case "hand-hour": return { ...base, kind: "hand", source: "hour", style: "sword", color: "#ffffff", length: 125, width: 16, tail: 20,
+      cap: 0, capColor: "#ff5fa2", outline: "#000000", outlineW: 0, src: null, opacity: 1 };
+    case "hand-minute": return { ...base, kind: "hand", source: "minute", style: "sword", color: "#ffffff", length: 190, width: 11, tail: 24,
+      cap: 0, capColor: "#ff5fa2", outline: "#000000", outlineW: 0, src: null, opacity: 1 };
+    case "hand-second": return { ...base, kind: "hand", source: "second", style: "needle", color: "#ff5fa2", length: 205, width: 4, tail: 42,
+      cap: 9, capColor: "#ff5fa2", outline: "#000000", outlineW: 0, src: null, opacity: 1 };
+    case "pictures": return { ...base, source: "weekday", x: 163, y: 296, w: 140, h: 70, fit: "cover", radius: 14, images: {}, opacity: 1 };
     default: return { ...base, kind: "number", source: kind, x: 183, y: 200, digit_w: 50, digit_h: 80, size: 76,
       font: defaultFont, color: "#ffffff", digits: kind === "battery" ? 3 : 2 };
   }
@@ -78,6 +85,8 @@ function bounds(e) {
     case "text": { ctx.font = `${e.size}px ${fontFamily(e.font)}`; const w = ctx.measureText(e.text).width; return [e.x, e.y, w, e.size * 1.25]; }
     case "number": return [e.x, e.y, e.digits * e.digit_w + 4, e.digit_h];
     case "track": case "ticks": case "ring": return [C - e.d / 2, C - e.d / 2, e.d, e.d];
+    case "pictures": return [e.x, e.y, e.w, e.h];
+    case "hand": { const r = Math.max(e.length, e.tail, e.cap || 0) + 4; return [C - r, C - r, 2 * r, 2 * r]; }
     default: return null;
   }
 }
@@ -229,9 +238,84 @@ function drawStatic(c, e) {
   }
   c.restore();
 }
+/* Sample time in the editor: 10:08:42 on Wednesday the 9th of December. */
+const HAND_ANGLE = { hour: (10 + 8 / 60) * 30, minute: 8 * 6 + 42 / 10, second: 42 * 6 };
+const PICK = {
+  weekday: { name: "Weekday", labels: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], sample: 3 },
+  month: { name: "Month", labels: ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"], sample: 0 },
+  ampm: { name: "AM / PM", labels: ["AM", "PM"], sample: 0 },
+  hour: { name: "Hour", labels: ["12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], sample: 10 },
+};
+const handCache = new Map();
+/* The hand as the watch gets it: drawn pointing at 12 o'clock, with its pivot at (px, py). */
+function handCanvas(e) {
+  const key = JSON.stringify([e.style, e.color, e.length, e.width, e.tail, e.cap, e.capColor, e.outline, e.outlineW, e.opacity, e.src]);
+  if (handCache.has(key)) return handCache.get(key);
+  const L = Number(e.length), T = Number(e.tail), w = Number(e.width), r = Number(e.cap) || 0, o = Number(e.outlineW) || 0;
+  const pad = o + 2;
+  let cw = Math.ceil(Math.max(w, 2 * r)) + 2 * pad, ch = Math.ceil(L + Math.max(T, r)) + 2 * pad;
+  let im = null, iw = 0;
+  if (e.style === "image") {
+    im = image(e.src); if (!im) return null;
+    iw = im.naturalWidth * (L + T) / im.naturalHeight; cw = Math.max(cw, Math.ceil(iw) + 2 * pad);
+  }
+  cw += cw % 2;
+  const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+  const c = cv.getContext("2d"), px = cw / 2, py = L + pad;
+  c.globalAlpha = e.opacity ?? 1;
+  if (im) c.drawImage(im, px - iw / 2, py - L, iw, L + T);
+  else {
+    c.beginPath();
+    if (e.style === "bar") c.roundRect(px - w / 2, py - L, w, L + T, w / 2);
+    else if (e.style === "needle") {
+      c.moveTo(px, py - L); c.lineTo(px + w / 2, py); c.lineTo(px + w * 0.35, py + T); c.lineTo(px - w * 0.35, py + T); c.lineTo(px - w / 2, py);
+    } else {
+      c.moveTo(px, py - L); c.lineTo(px + w / 2, py - L * 0.72); c.lineTo(px + w * 0.3, py + T); c.lineTo(px - w * 0.3, py + T); c.lineTo(px - w / 2, py - L * 0.72);
+    }
+    c.closePath();
+    if (o) { c.lineWidth = o * 2; c.lineJoin = "round"; c.strokeStyle = e.outline; c.stroke(); }
+    c.fillStyle = e.color; c.fill();
+  }
+  if (r) { c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fillStyle = e.capColor; c.fill(); }
+  const out = { cv, px, py };
+  if (handCache.size > 60) handCache.clear();
+  handCache.set(key, out);
+  return out;
+}
+/* One state of a picture switcher at its widget size. */
+function pictureCanvas(e, idx) {
+  const im = image(e.images?.[idx]); if (!im) return null;
+  const cv = document.createElement("canvas"); cv.width = e.w; cv.height = e.h;
+  const c = cv.getContext("2d");
+  if (e.radius) { c.beginPath(); c.roundRect(0, 0, e.w, e.h, Math.min(e.radius, e.w / 2, e.h / 2)); c.clip(); }
+  const k = (e.fit === "contain" ? Math.min : Math.max)(e.w / im.naturalWidth, e.h / im.naturalHeight);
+  const dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+  c.globalAlpha = e.opacity ?? 1;
+  c.drawImage(im, (e.w - dw) / 2, (e.h - dh) / 2, dw, dh);
+  return cv;
+}
 function drawLive(c, e) {
   c.save();
   c.globalAlpha = e.opacity ?? 1;
+  if (e.kind === "hand") {
+    c.globalAlpha = 1;
+    const h = handCanvas(e);
+    if (h) { c.translate(C, C); c.rotate(HAND_ANGLE[e.source] * Math.PI / 180); c.drawImage(h.cv, -h.px, -h.py); }
+    c.restore(); return;
+  }
+  if (e.kind === "pictures") {
+    c.globalAlpha = 1;
+    const pk = PICK[e.source];
+    pk.labels.forEach((_, i) => image(e.images?.[i]));  // load every state, so export never misses one
+    const cv = pictureCanvas(e, pk.sample);
+    if (cv) c.drawImage(cv, e.x, e.y);
+    else {
+      c.setLineDash([5, 4]); c.strokeStyle = "#ff8fbf"; c.lineWidth = 1.5; c.strokeRect(e.x + 0.5, e.y + 0.5, e.w - 1, e.h - 1);
+      c.fillStyle = "#ff8fbf"; c.font = `13px ${fontFamily(defaultFont)}`; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(`${pk.labels[pk.sample]} picture`, e.x + e.w / 2, e.y + e.h / 2);
+    }
+    c.restore(); return;
+  }
   if (e.kind === "number") {
     const text = (SAMPLE[e.source] || "00").padStart(e.digits, e.digits === 3 && e.source === "battery" ? " " : "0").slice(-e.digits).trim();
     c.font = `${e.size}px ${fontFamily(e.font)}`; c.fillStyle = e.color; c.textAlign = "center"; c.textBaseline = "middle";
@@ -259,6 +343,7 @@ function render(c, list, withLive) {
 let guides = null;
 function draw() {
   render(ctx, els(), true);
+  updateThumbs();
   if (guides && (guides.v || guides.h)) {
     ctx.save(); ctx.strokeStyle = "#ff5fa2"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath();
     if (guides.v) { ctx.moveTo(C + 0.5, 0); ctx.lineTo(C + 0.5, S); }
@@ -279,34 +364,93 @@ const resizable = (e) => ["image", "rect", "brackets", "stripes", "weekday", "nu
 function describe(e) {
   if (e.kind === "number") return SOURCE_LABEL[e.source] || e.source;
   if (e.kind === "ring") return "Ring · " + (SOURCE_LABEL[e.source] || e.source);
+  if (e.kind === "hand") return { hour: "Hour hand", minute: "Minute hand", second: "Second hand" }[e.source];
+  if (e.kind === "pictures") return "Pictures · " + PICK[e.source].name;
   if (e.kind === "text") return "Label · " + e.text.slice(0, 14);
   if (e.wallpaper) return "Wallpaper";
   return { image: "Image", fill: "Background", grid: "Grid", rect: "Panel", brackets: "Brackets", stripes: "Hazard stripes",
     track: "Ring track", ticks: "Tick scale", weekday: "Weekday" }[e.kind] || e.kind;
 }
+const ICON = {
+  eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+};
+const thumbScratch = document.createElement("canvas"); thumbScratch.width = thumbScratch.height = S;
+/* Draws one layer on its own, cropped to its bounds, into a layer-list preview. */
+function paintThumb(cv, e) {
+  const c = thumbScratch.getContext("2d"); c.clearRect(0, 0, S, S);
+  try { (LIVE.has(e.kind) ? drawLive : drawStatic)(c, { ...e, hidden: false }); } catch { return; }
+  let [x, y, w, h] = (e.kind === "fill" ? null : bounds(e)) || [0, 0, S, S];
+  const side = Math.max(w, h) * 1.1 + 6, cx = x + w / 2, cy = y + h / 2;
+  const t = cv.getContext("2d"); t.clearRect(0, 0, cv.width, cv.height);
+  t.drawImage(thumbScratch, cx - side / 2, cy - side / 2, side, side, 0, 0, cv.width, cv.height);
+}
+let thumbTimer = null;
+function updateThumbs() {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => {
+    const byId = new Map(els().map((e) => [e.id, e]));
+    for (const cv of document.querySelectorAll("#layers canvas.thumb")) { const e = byId.get(cv.dataset.id); if (e) paintThumb(cv, e); }
+  }, 120);
+}
+function layerDetail(e) {
+  if (LIVE.has(e.kind)) return "Drawn by the watch";
+  if (e.wallpaper) return "Full screen picture";
+  if (e.kind === "fill") return e.color;
+  const b = bounds(e);
+  return b ? `${Math.round(b[2])} × ${Math.round(b[3])}` : "";
+}
+function moveLayer(e, to) {
+  const list = els(), from = list.indexOf(e);
+  to = Math.max(0, Math.min(list.length - 1, to));
+  if (from < 0 || from === to) return;
+  list.splice(from, 1); list.splice(to, 0, e); commit(); refresh();
+}
+let dragId = null;
 function refreshLayers() {
   const ol = $("layers"); ol.innerHTML = "";
   [...els()].reverse().forEach((e) => {
-    const li = document.createElement("li");
+    const li = document.createElement("li"); li.draggable = true;
     li.className = (e.id === selected ? "sel " : "") + (LIVE.has(e.kind) ? "live " : "") + (e.hidden ? "off" : "");
-    li.innerHTML = `<span class="kind"></span><button title="${e.hidden ? "Show" : "Hide"}">${e.hidden ? "○" : "◉"}</button><button title="Duplicate">⧉</button><button title="Move up">↑</button><button title="Move down">↓</button><button title="Delete">✕</button>`;
-    li.querySelector(".kind").textContent = describe(e);
+    li.innerHTML = `<button class="eye" title="${e.hidden ? "Show" : "Hide"}">${e.hidden ? ICON.eyeOff : ICON.eye}</button>
+      <canvas class="thumb" width="72" height="72"></canvas>
+      <span class="kind"><b></b><small></small></span>
+      <span class="acts"><button title="Duplicate">${ICON.copy}</button><button title="Delete">${ICON.trash}</button></span>`;
+    li.querySelector("b").textContent = describe(e);
+    li.querySelector("small").textContent = layerDetail(e);
+    const cv = li.querySelector("canvas"); cv.dataset.id = e.id; paintThumb(cv, e);
     li.onclick = (ev) => {
-      const list = els(), i = list.indexOf(e), t = ev.target.title;
-      if (t === "Move up" && i < list.length - 1) [list[i], list[i + 1]] = [list[i + 1], list[i]];
-      else if (t === "Move down" && i > 0) [list[i], list[i - 1]] = [list[i - 1], list[i]];
-      else if (t === "Delete") { list.splice(i, 1); if (selected === e.id) selected = null; }
+      const t = ev.target.closest("button")?.title, list = els();
+      if (t === "Delete") { list.splice(list.indexOf(e), 1); if (selected === e.id) selected = null; }
       else if (t === "Hide" || t === "Show") e.hidden = !e.hidden;
-      else if (t === "Duplicate") { duplicate(e); return; }
+      else if (t === "Duplicate") return duplicate(e);
       else { selected = e.id; return refresh(); }
       commit(); refresh();
+    };
+    li.ondragstart = (ev) => { dragId = e.id; ev.dataTransfer.effectAllowed = "move"; li.classList.add("dragging"); };
+    li.ondragend = () => { dragId = null; li.classList.remove("dragging"); };
+    li.ondragover = (ev) => {
+      if (!dragId || dragId === e.id) return;
+      ev.preventDefault();
+      const r = li.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
+      li.classList.toggle("drop-above", above); li.classList.toggle("drop-below", !above);
+    };
+    li.ondragleave = () => li.classList.remove("drop-above", "drop-below");
+    li.ondrop = (ev) => {
+      ev.preventDefault(); li.classList.remove("drop-above", "drop-below");
+      const list = els(), moving = list.find((x) => x.id === dragId); if (!moving) return;
+      const r = li.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
+      const rest = list.filter((x) => x !== moving), at = rest.indexOf(e) + (above ? 1 : 0);
+      rest.splice(at, 0, moving); list.length = 0; list.push(...rest); commit(); refresh();
     };
     ol.appendChild(li);
   });
 }
 const DEFAULTS = { corners: "linked", rTL: 16, rTR: 16, rBR: 16, rBL: 16, opacity: 1, glow: 0, brightness: 1, contrast: 1, saturation: 1, hue: 0, blur: 0, minorOpacity: 0.5,
   radius: 16, spacing: 0, cap: "butt", weight: "", shape: "cut", glowColor: "#ffffff", lineColor: "#eef0f2" };
-const LABELS = { rTL: "top left", rTR: "top right", rBR: "bottom right", rBL: "bottom left", outlineW: "outline width",
+const LABELS = { capColor: "cap colour", fit: "fit", rTL: "top left", rTR: "top right", rBR: "bottom right", rBL: "bottom left", outlineW: "outline width",
   strokeW: "stroke width", fillOpacity: "fill opacity", glowColor: "glow colour", lineColor: "line colour", panX: "pan x", panY: "pan y",
   digit_w: "digit width", digit_h: "digit height", majorLen: "major length", majorWidth: "major width", minorOpacity: "minor opacity" };
 const STYLE = [["opacity", "range", 0, 1, 0.01], ["glow", "range", 0, 40, 1], ["glowColor", "color"]];
@@ -331,6 +475,11 @@ const FIELDS = {
     ["majorLen", "num"], ["width", "num"], ["majorWidth", "num"], ["minorOpacity", "range", 0, 1, 0.01], ["color", "color"], ...STYLE],
   ring: [["source", ["hour12", "hour", "minute", "second", "day", "month", "battery"]], ["d", "num"], ["width", "num"],
     ["start", "num"], ["end", "num"], ["color", "color"]],
+  hand: [["source", ["hour", "minute", "second"]], ["style", ["sword", "bar", "needle", "image"]], ["color", "color"],
+    ["length", "range", 20, 230, 1], ["width", "range", 1, 40, 1], ["tail", "range", 0, 80, 1], ["cap", "range", 0, 30, 1],
+    ["capColor", "color"], ["outlineW", "range", 0, 6, 1], ["outline", "color"], ["opacity", "range", 0.1, 1, 0.01]],
+  pictures: [["source", ["weekday", "month", "ampm", "hour"]], ["x", "num"], ["y", "num"], ["w", "num"], ["h", "num"],
+    ["fit", ["cover", "contain"]], ["radius", "range", 0, 80, 1], ["opacity", "range", 0.1, 1, 0.01]],
   weekday: [["x", "num"], ["y", "num"], ["w", "num"], ["h", "num"], ["size", "num"], ["font", "font"], ["color", "color"], ["opacity", "range", 0.1, 1, 0.01]],
   number: [["source", ["hour", "hour24", "minute", "second", "day", "month", "battery"]], ["x", "num"], ["y", "num"],
     ["digit_w", "num"], ["digit_h", "num"], ["size", "num"], ["digits", ["2", "3"]], ["font", "font"], ["color", "color"], ["opacity", "range", 0.1, 1, 0.01]],
@@ -349,6 +498,38 @@ function refreshFields() {
   };
   bar.children[1].onclick = () => duplicate(e);
   box.appendChild(bar);
+  if (e.kind === "hand") {
+    box.insertAdjacentHTML("beforeend", `<p class="hint">Hands turn around the centre. The preview shows 10:08:42.</p>`);
+    if (e.style === "image") {
+      const b = document.createElement("button"); b.className = "tonal wide";
+      b.textContent = e.src ? "Change hand picture…" : "Choose hand picture…";
+      b.title = "A picture of the hand pointing straight up; its full height spans length + tail.";
+      b.onclick = () => pickFile(e); box.appendChild(b);
+      box.insertAdjacentHTML("beforeend", `<p class="hint">Draw it pointing straight up. Its height covers length + tail, with the pivot at the length mark.</p>`);
+    }
+  }
+  if (e.kind === "pictures") {
+    const pk = PICK[e.source];
+    box.insertAdjacentHTML("beforeend", `<p class="hint">One picture per ${pk.name.toLowerCase()}; the watch switches them by itself. Click a slot to add or change its picture.</p>`);
+    const grid = document.createElement("div"); grid.className = "pickgrid";
+    pk.labels.forEach((label, idx) => {
+      const b = document.createElement("button"); b.className = "pickslot" + (e.images[idx] ? " has" : "");
+      b.innerHTML = `<span class="ph"></span><small></small>${e.images[idx] ? '<i title="Remove">✕</i>' : ""}`;
+      b.querySelector("small").textContent = label;
+      if (e.images[idx]) b.querySelector(".ph").style.backgroundImage = `url("${e.images[idx]}")`;
+      b.onclick = (ev) => {
+        if (ev.target.tagName === "I") { delete e.images[idx]; commit(); return refresh(); }
+        $("filePick").onchange = async () => {
+          const f = $("filePick").files[0]; $("filePick").value = "";
+          if (!f) return;
+          e.images[idx] = await shrinkImage(await readFile(f), 466); commit(); refresh();
+        };
+        $("filePick").click();
+      };
+      grid.appendChild(b);
+    });
+    box.appendChild(grid);
+  }
   if (e.kind === "ring") box.insertAdjacentHTML("beforeend", `<p class="hint">Angles: 0 = 12 o'clock, clockwise. Preview shows ${Math.round(RING_FILL * 100)}% full.</p>`);
   const hidden = (key) => (["rTL", "rTR", "rBR", "rBL"].includes(key) && e.corners !== "individual")
     || (["radius", "rTL", "rTR", "rBR", "rBL", "corners"].includes(key) && (e.shape || "cut") !== "round")
@@ -368,7 +549,8 @@ function refreshFields() {
         let v = inp.value;
         if (type === "num" || type === "range" || key === "digits") v = Number(v);
         e[key] = v; draw(); if (key === "text" || key === "source") refreshLayers();
-        if (["shape", "corners"].includes(key)) refreshFields();
+        if (["shape", "corners", "style"].includes(key) || (key === "source" && e.kind === "pictures")) refreshFields();
+        if (key === "source") refreshLayers();
         commitSoon();
       };
     }
@@ -392,6 +574,18 @@ document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
   const e = add(b.dataset.add);
   if (e.kind === "image") pickFile(e);
 });
+/* Keeps stored pictures small: at most `max` pixels on the long side. */
+function shrinkImage(src, max) {
+  return new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      const cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL("image/png"));
+    };
+    im.onerror = () => ok(src); im.src = src;
+  });
+}
 function readFile(file) { return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); }); }
 function pickFile(e) {
   $("filePick").onchange = async () => { const f = $("filePick").files[0]; if (f) { e.src = await readFile(f); refresh(); } $("filePick").value = ""; };
@@ -401,6 +595,13 @@ function pointer(ev) { const r = canvas.getBoundingClientRect(); return [(ev.cli
 function hit(x, y) {
   for (const e of [...els()].reverse()) {
     const b = bounds(e); if (!b) continue;
+    if (e.hidden) continue;
+    if (e.kind === "hand") {
+      const a = HAND_ANGLE[e.source] * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
+      const t = Math.max(-e.tail, Math.min(e.length, (x - C) * ux + (y - C) * uy));
+      if (Math.hypot(x - (C + ux * t), y - (C + uy * t)) <= Math.max(e.width, 10)) return e;
+      continue;
+    }
     if (["track", "ticks", "ring"].includes(e.kind)) {
       const d = Math.hypot(x - C, y - C), r = e.d / 2;
       if (d <= r && d >= r - Math.max(e.width || 0, e.majorLen || 0, 14) - (e.inset || 0)) return e;
@@ -416,7 +617,7 @@ canvas.addEventListener("pointerdown", (ev) => {
     drag = { mode: "resize", e: cur, x, y, start: { ...cur } };
   } else {
     const e = hit(x, y); selected = e ? e.id : null;
-    if (e && !["track", "ticks", "ring"].includes(e.kind)) drag = { mode: "move", e, x, y, ox: e.x, oy: e.y };
+    if (e && !["track", "ticks", "ring", "hand"].includes(e.kind)) drag = { mode: "move", e, x, y, ox: e.x, oy: e.y };
     refresh();
   }
   canvas.setPointerCapture(ev.pointerId);
@@ -448,6 +649,9 @@ document.addEventListener("keydown", (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && k === "y") { ev.preventDefault(); return redo(); }
   const e = sel(); if (!e) return;
   if ((ev.ctrlKey || ev.metaKey) && k === "d") { ev.preventDefault(); return duplicate(e); }
+  if ((ev.ctrlKey || ev.metaKey) && (ev.key === "]" || ev.key === "[")) {
+    ev.preventDefault(); return moveLayer(e, els().indexOf(e) + (ev.key === "]" ? 1 : -1));
+  }
   const step = ev.shiftKey ? 10 : 1, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
   if (moves[ev.key] && "x" in e) { e.x += moves[ev.key][0]; e.y += moves[ev.key][1]; ev.preventDefault(); refresh(); }
   if (moves[ev.key]) commitSoon();
@@ -499,6 +703,14 @@ function layoutFor(list) {
     if (e.hidden) continue;
     if (e.kind === "number") widgets.push({ type: "number", source: e.source, x: e.x, y: e.y, digit_w: e.digit_w, digit_h: e.digit_h,
       size: e.size, font: e.font, color: e.color, digits: Number(e.digits), opacity: e.opacity ?? 1 });
+    else if (e.kind === "hand") {
+      const h = handCanvas(e);
+      if (h) widgets.push({ type: "hand", source: e.source, image: h.cv.toDataURL("image/png"), px: h.px, py: h.py, cx: C, cy: C });
+    } else if (e.kind === "pictures") {
+      const n = PICK[e.source].labels.length;
+      widgets.push({ type: "pictures", source: e.source, x: e.x, y: e.y, w: e.w, h: e.h,
+        images: [...Array(n).keys()].map((i) => pictureCanvas(e, i)?.toDataURL("image/png") || null) });
+    }
     else if (e.kind === "weekday") widgets.push({ type: "weekday", x: e.x, y: e.y, w: e.w, h: e.h, size: e.size, font: e.font, color: e.color, opacity: e.opacity ?? 1 });
     else if (e.kind === "ring") widgets.push({ type: "ring", source: e.source, x: Math.round(C - e.d / 2), y: Math.round(C - e.d / 2), d: e.d,
       start: e.start, end: e.end, width: e.width, color: e.color });
@@ -746,6 +958,6 @@ loadFonts().then(() => { commit(); refresh(); const h = location.hash;
   if (h.includes("gallery")) setTimeout(openGallery, 300);
   if (h.includes("wall")) setTimeout(openWallpapers, 300);
   if (h.includes("send=")) { localStorage.phoneToken = h.split("send=")[1]; setTimeout(() => $("btnSend").click(), 600); }
-  if (h.startsWith("#open=")) fetch("/api/projects/" + h.slice(6).split("&")[0]).then((r) => r.json()).then((p) => { openProject(p); if (h.includes("&preview")) setTimeout(() => $("btnPreview").click(), 500); });
+  if (h.startsWith("#open=")) fetch("/api/projects/" + h.slice(6).split("&")[0]).then((r) => r.json()).then((p) => { openProject(p); if (h.includes("&preview")) setTimeout(() => $("btnPreview").click(), 500); const m = h.match(/&sel=(\w+)/); if (m) { selected = m[1]; refresh(); } });
   if (h.includes("corners")) { const p = project.screens.main.find((x) => x.kind === "rect" && x.cut === 12); Object.assign(p, { shape: "round", corners: "individual", rTL: 30, rTR: 4, rBR: 30, rBL: 4 }); selected = p.id; refresh(); }
 });

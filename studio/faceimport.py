@@ -14,6 +14,8 @@ from PIL import Image
 
 SIZE = 466
 DEFAULT_FONT = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
+HANDS = {0x0A: "hour", 0x70: "hour", 0x0E: "minute", 0x71: "minute", 0x0F: "second", 0x12: "second", 0x72: "second"}
+PICKS = {0x18: ("weekday", 7), 0x15: ("month", 12), 0x16: ("month", 12), 0x13: ("ampm", 2), 0x01: ("hour", 12)}
 SOURCES = {0x01: "hour", 0x04: "hour24", 0x0B: "minute", 0x0F: "second", 0x15: "month", 0x17: "day", 0x24: "battery"}
 
 
@@ -63,6 +65,24 @@ def screen(w, root, notes, label):
             x, y, ww, hh, source, maximum, rgb = struct_fields(st)
             x, y = x + ox, y + oy
             imgs = st.ref.images if st.ref else []
+            if n.tag == 0x70 and source in HANDS and imgs:
+                pv = next((c.value for c in n.children if c.tag == 0x05), None)
+                gw, gh, rgba = w.decode_rgba(imgs[0])
+                px, py = struct.unpack_from("<HH", pv, 1) if pv else (gw // 2, gh // 2)
+                layers.append({"id": uid(), "kind": "hand", "source": HANDS[source], "style": "image",
+                               "src": png_url(Image.frombytes("RGBA", (gw, gh), rgba)), "length": py, "tail": max(0, gh - py),
+                               "width": gw, "cap": 0, "capColor": "#ff5fa2", "color": "#ffffff", "outline": "#000000",
+                               "outlineW": 0, "opacity": 1})
+                continue
+            if n.tag == 0x30 and source in PICKS and len(imgs) == PICKS[source][1] and source != 0x18:
+                name, count = PICKS[source]
+                pics = {}
+                for i, ix in enumerate(imgs):
+                    gw, gh, rgba = w.decode_rgba(ix)
+                    pics[i] = png_url(Image.frombytes("RGBA", (gw, gh), rgba))
+                layers.append({"id": uid(), "kind": "pictures", "source": name, "x": x, "y": y, "w": ww or gw, "h": hh or gh,
+                               "fit": "cover", "radius": 0, "images": pics, "opacity": 1})
+                continue
             if n.tag == 0x30 and len(imgs) == 1:
                 gw, gh, rgba = w.decode_rgba(imgs[0])
                 img = Image.frombytes("RGBA", (gw, gh), rgba)
