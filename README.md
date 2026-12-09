@@ -11,9 +11,16 @@ to the phone.
 ![Watch: CMF Watch Pro 2](https://img.shields.io/badge/watch-CMF%20Watch%20Pro%202-a3243b)
 [![Built on Gadgetbridge](https://img.shields.io/badge/built%20on-Gadgetbridge-a3243b)](https://gadgetbridge.org)
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" width="200" alt="Dashboard with steps, sleep, heart rate and SpO2">
+  <img src="docs/screenshots/devices.png" width="200" alt="The watch's card on the Devices tab">
+  <img src="docs/screenshots/watch-faces.png" width="200" alt="Watch faces screen listing the faces on the watch">
+</p>
+
 ## Contents
 
 - [What it does](#what-it-does)
+- [Screenshots](#screenshots)
 - [What's in this repository](#whats-in-this-repository)
 - [Getting started](#getting-started)
 - [Watch faces](#watch-faces)
@@ -42,6 +49,20 @@ to the phone.
 
 Everything else Gadgetbridge offers still works. CMF Bridge installs as its own app
 (`nodomain.freeyourgadget.gadgetbridge.cmf`), so it can sit next to a normal Gadgetbridge.
+
+## Screenshots
+
+| Dashboard | Watch card | Watch faces |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/dashboard.png" width="240" alt="Dashboard"> | <img src="docs/screenshots/devices.png" width="240" alt="Watch card"> | <img src="docs/screenshots/watch-faces.png" width="240" alt="Watch faces"> |
+| **Menu** | **Settings** | **Watch settings** |
+| <img src="docs/screenshots/menu.png" width="240" alt="Side menu"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings"> | <img src="docs/screenshots/watch-settings.png" width="240" alt="Watch settings"> |
+| **About** | | |
+| <img src="docs/screenshots/about.png" width="240" alt="About CMF Bridge"> | | |
+
+**Face Studio** on Linux, editing a face built from the Endfield HUD template:
+
+<img src="docs/screenshots/face-studio.png" alt="Face Studio editor with the watch canvas, elements and layers">
 
 ## What's in this repository
 
