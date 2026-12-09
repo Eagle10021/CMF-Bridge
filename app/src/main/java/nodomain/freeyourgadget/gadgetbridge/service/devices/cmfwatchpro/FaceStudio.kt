@@ -253,7 +253,8 @@ object FaceStudio {
         }
 
     /** Token from the watch's device settings; created on first use. */
-    private fun token(): String? {
+    @JvmStatic
+    fun token(): String? {
         val device = GBApplication.app().deviceManager.devices.firstOrNull { it.deviceCoordinator is CmfWatchProCoordinator }
             ?: return null
         val dp = GBApplication.getDeviceSpecificSharedPrefs(device.address)

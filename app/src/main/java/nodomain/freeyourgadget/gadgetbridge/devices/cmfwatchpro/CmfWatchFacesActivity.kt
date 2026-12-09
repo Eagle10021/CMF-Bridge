@@ -83,6 +83,7 @@ class CmfWatchFacesActivity : AbstractGBActivity() {
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, 0) }
         root.addView(list)
+        root.addView(studioCard())
         setContentView(ScrollView(this).apply { addView(root) })
         render()
     }
@@ -168,6 +169,51 @@ class CmfWatchFacesActivity : AbstractGBActivity() {
         })
         line.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         card.addView(line)
+        return card
+    }
+
+    /** Explains Face Studio and copies the token it needs, so the phone accepts faces from the computer. */
+    private fun studioCard(): View {
+        val card = MaterialCardView(this).apply {
+            radius = dp(24).toFloat()
+            strokeWidth = 0
+            setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(16) }
+        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(12)) }
+        val onColor = MaterialColors.getColor(card, com.google.android.material.R.attr.colorOnSecondaryContainer)
+        box.addView(TextView(this).apply {
+            text = "Face Studio"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(onColor)
+        })
+        box.addView(TextView(this).apply {
+            text = "Faces made in Face Studio on your computer arrive here and go straight to the watch. " +
+                "In the studio, open Send to watch and paste this phone's token."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(onColor)
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        box.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Copy token"
+            setOnClickListener {
+                val token = FaceStudio.token()
+                if (token == null) {
+                    GB.toast(this@CmfWatchFacesActivity, "Add the watch first", Toast.LENGTH_SHORT, GB.WARN)
+                } else {
+                    val cm = getSystemService(android.content.ClipboardManager::class.java)
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Face Studio token", token).apply {
+                        description.extras = android.os.PersistableBundle().apply {
+                            putBoolean("android.content.extra.IS_SENSITIVE", true)
+                        }
+                    })
+                    GB.toast(this@CmfWatchFacesActivity, "Token copied", Toast.LENGTH_SHORT, GB.INFO)
+                }
+            }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        card.addView(box)
         return card
     }
 

@@ -48,7 +48,7 @@ class Studio(Gtk.Window):
     def __init__(self):
         super().__init__(title="CMF Face Studio")
         self.set_default_size(1500, 950)
-        self.set_icon_name("preferences-desktop-theme")
+        self.set_icon_name("cmf-face-studio")
 
         ctx = WebKit2.WebContext.get_default()
         ctx.connect("download-started", self.on_download)

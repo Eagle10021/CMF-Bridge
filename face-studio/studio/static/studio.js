@@ -784,10 +784,12 @@ async function loadWatchFaces() {
     grid.innerHTML = `<p class="hint">Couldn't reach the phone (${err.message}). Type a face id instead.</p>`;
   }
 }
-$("btnSend").onclick = () => {
+$("btnSend").onclick = async () => {
   $("phoneUrl").value = localStorage.phoneUrl || "http://lynx:47191"; $("phoneToken").value = localStorage.phoneToken || "";
+  const cfg = await api("/api/phone-config", {}).catch(() => ({}));
+  $("phoneToken").placeholder = cfg.saved_token ? "Saved on this computer" : "CMF Bridge: Watch faces, Copy token";
   $("sendDialog").showModal();
-  if ($("phoneToken").value) loadWatchFaces();
+  if ($("phoneToken").value || cfg.saved_token) loadWatchFaces();
 };
 $("slotRefresh").onclick = () => { localStorage.phoneToken = $("phoneToken").value; loadWatchFaces(); };
 $("sendDialog").addEventListener("close", () => {

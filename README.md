@@ -23,7 +23,9 @@ to the phone.
 - [Building](#building)
 - [Keeping up with Gadgetbridge](#keeping-up-with-gadgetbridge)
 - [Not included](#not-included)
-- [Credits and licence](#credits-and-licence)
+- [Thank you, Gadgetbridge](#thank-you-gadgetbridge)
+- [How this was made](#how-this-was-made)
+- [Licence](#licence)
 
 ## What it does
 
@@ -35,6 +37,7 @@ to the phone.
 | **Watch faces** | Lists the faces on the watch with pictures, and installs face files into a free slot or over a face, including one that is already custom. |
 | **Weather** | Fetches weather for where the phone is and sends it to the watch every hour, when you travel, and when the watch connects. No weather app needed. |
 | **Face Studio link** | Faces made in Face Studio on a computer reach the watch through the phone, over the network, without pairing again. |
+| **Simpler** | Menus, settings and the watch's card show only what the Watch Pro 2 uses. Gadgetbridge's other settings are hidden, not removed. |
 | **Look** | Material 3 Expressive with Material You colours, a dim rose-tinted dark theme that is easier on the eyes than pure black, and its own icon. |
 
 Everything else Gadgetbridge offers still works. CMF Bridge installs as its own app
@@ -75,6 +78,7 @@ On the Devices tab, the **watch-face button** on the watch's card opens the list
   replace first.
 - **Tap a face** to replace that one with a file.
 - **Refresh** reads the list from the watch again.
+- The **Face Studio** card at the bottom copies the token that lets Face Studio send faces to this phone.
 
 Stock faces show Nothing's previews, if the preview catalogue is present (see [Not included](#not-included)).
 Faces from Face Studio show the picture the studio sends with them. Others show their initials.
@@ -106,7 +110,7 @@ It opens in its own window (`face-studio/studio/app.py`, GTK and WebKit) and ser
 `127.0.0.1:47190`. It needs [cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils) with its emulator
 runtime, and a stock base face in `face-studio/studio/base/`. See [face-studio/README.md](face-studio/README.md).
 
-**Sending to the watch.** In CMF Bridge, open the watch's settings and copy the **Face Studio token**. In the
+**Sending to the watch.** In CMF Bridge, open **Watch faces** and tap **Copy token** on the Face Studio card. In the
 studio, open **Send to watch** and enter the phone's address and the token. The phone listens on port 47191, which
 is meant to be reached over a private network such as Tailscale. Every request except `/ping` needs the token.
 
@@ -165,12 +169,50 @@ Nothing's own artwork stays out of git:
 
 Saved projects and emulator runs are also kept out.
 
-## Credits and licence
+## Thank you, Gadgetbridge
 
-Nearly all of CMF Bridge is [Gadgetbridge](https://gadgetbridge.org), written by its community. Its README is in
-[GADGETBRIDGE.md](GADGETBRIDGE.md), and its contributors are in [CONTRIBUTORS.rst](CONTRIBUTORS.rst). If CMF Bridge
-is useful to you, consider [supporting Gadgetbridge](https://liberapay.com/Gadgetbridge/donate). Face Studio builds on
-[cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils).
+CMF Bridge would not exist without [Gadgetbridge](https://gadgetbridge.org). Its community spent years
+reverse-engineering watches, writing the Bluetooth code, the health database, Health Connect sync, the charts and
+almost every screen in this app. That includes the CMF Watch Pro support CMF Bridge started from, and the pairing
+that works without Nothing's servers. CMF Bridge is a small layer on top of that work.
+
+Thank you to everyone who has contributed to it. They are listed in [CONTRIBUTORS.rst](CONTRIBUTORS.rst), and
+Gadgetbridge's own README is in [GADGETBRIDGE.md](GADGETBRIDGE.md). If CMF Bridge is useful to you, please
+[support Gadgetbridge](https://liberapay.com/Gadgetbridge/donate) and report bugs that are not specific to CMF
+Bridge to them, on [Codeberg](https://codeberg.org/Freeyourgadget/Gadgetbridge).
+
+Face Studio builds on [cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils) (the watch's Bluetooth tools,
+face format library and firmware emulator) and on the stock face catalogue from
+[FMC](https://github.com/freethinkel/fmc). Thank you to both projects.
+
+## How this was made
+
+CMF Bridge and Face Studio were developed with the help of an LLM (Claude, by Anthropic), working with the project's
+author on their own watch, phone and computers. The author directed the work, made the decisions and tested on the
+real watch. The LLM did much of the investigation and wrote most of the new code. Its part:
+
+- **Backing up the watch.** Before anything was written to the watch, the LLM used cmf-watch-utils to make a full,
+  verified dump of the watch's NOR flash (firmware 1.0.0.73) as a recovery backup. It did this read-only and
+  skipped the NAND dump, because that mode writes to the watch. Along the way it found and patched a Linux
+  Bluetooth issue in the tool (every short notification arrived twice, which corrupted transfers).
+- **Working out the face format.** It ran faces on the real watch firmware in the cmf-watch-utils emulator, to learn
+  how the watch draws rings, numbers, hands and picture switchers before anything went near the watch.
+- **Reverse-engineering the upload.** It worked out the Watch Pro 2's face-upload messages and the installed-face
+  list from the tools and from Bluetooth logs. Then it proved the rule that the watch refuses a face with the same
+  id as the one it replaces, and designed the alternating-id fix.
+- **Writing the code.** It wrote Face Studio (editor, face builder, importer, desktop window) and CMF Bridge's
+  additions to Gadgetbridge: the Pro 2 upload, the watch-face screen, the Face Studio receiver, built-in weather, the
+  theme and the branding.
+- **Testing.** It built and installed test versions on the author's phone over USB, read the app's logs and took
+  screenshots to check each change. Every write to the watch was confirmed by the author first. Firmware updates
+  (`ota-*` commands) were never used.
+- **Artwork.** The icons and the line drawing are vector shapes the LLM wrote by hand as code. No graphics or images
+  were generated by an image model.
+
+The protocol notes in this README come from that work, and are best-effort: the watch's makers have not published
+them.
+
+## Licence
 
 CMF Bridge is not affiliated with Nothing or CMF. Like Gadgetbridge, it is licensed under the
 [GNU AGPL-3.0](LICENSE).

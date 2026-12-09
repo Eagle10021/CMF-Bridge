@@ -107,6 +107,16 @@ def flash(blob, old_id):
     return out.returncode == 0 and any(line.startswith("OK:") for line in tail), "\n".join(tail) or out.stderr[-400:]
 
 
+def phone_token(token):
+    """The token typed in the studio, else the one saved in ~/.config/face-studio/phone.token."""
+    if token:
+        return token
+    try:
+        return (CONFIG_DIR / "phone.token").read_text().strip()
+    except OSError:
+        return ""
+
+
 def send_phone(blob, url, token, name, old_id=0):
     import urllib.request
     req = urllib.request.Request(url.rstrip("/") + "/face", data=blob, method="POST",
@@ -327,8 +337,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if path == "/api/import":
                 return self.reply(200, faceimport.import_face(base64.b64decode(body["file"].split(",", 1)[-1])))
+            if path == "/api/phone-config":
+                return self.reply(200, {"saved_token": bool(phone_token("")), "url": "http://lynx:47191"})
             if path == "/api/phone-faces":
-                return self.reply(200, name_own_faces(phone_faces(body["url"], body["token"])))
+                return self.reply(200, name_own_faces(phone_faces(body["url"], phone_token(body.get("token")))))
             if path == "/api/firmware-block":
                 return self.reply(200, set_firmware_block(bool(body.get("on"))))
             if path == "/api/projects/delete":
@@ -347,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
                 ok, log = flash(blob, body.get("old_id", 0))
                 return self.reply(200 if ok else 500, {"ok": ok, "log": log})
             if path == "/api/send-phone":
-                return self.reply(200, {"ok": True, "phone": send_phone(blob, body["url"], body["token"], body["layout"]["name"], body["layout"].get("old_id", 0))})
+                return self.reply(200, {"ok": True, "phone": send_phone(blob, body["url"], phone_token(body.get("token")), body["layout"]["name"], body["layout"].get("old_id", 0))})
             self.reply(404, {"error": "unknown endpoint"})
         except Exception as e:  # noqa: BLE001
             self.reply(500, {"error": f"{type(e).__name__}: {e}"})

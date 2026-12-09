@@ -356,9 +356,6 @@ public class CmfWatchProCoordinator extends AbstractBLEDeviceCoordinator {
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_contacts);
         }
 
-        if (nodomain.freeyourgadget.gadgetbridge.BuildConfig.FLAVOR.equals("cmf")) {
-            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_face_studio);
-        }
 
         return deviceSpecificSettings;
     }

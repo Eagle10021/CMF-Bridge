@@ -154,6 +154,8 @@ object DefaultDeviceCardItems {
                     ),
                     id = "charts",
                     visible = always,
+                    // CMF Bridge has these as bottom tabs, so on the card they are opt-in.
+                    optional = BuildConfig.FLAVOR == "cmf",
                 )
             )
         }
@@ -168,6 +170,8 @@ object DefaultDeviceCardItems {
                     ),
                     id = "workouts",
                     visible = always,
+                    // CMF Bridge has these as bottom tabs, so on the card they are opt-in.
+                    optional = BuildConfig.FLAVOR == "cmf",
                 )
             )
         }

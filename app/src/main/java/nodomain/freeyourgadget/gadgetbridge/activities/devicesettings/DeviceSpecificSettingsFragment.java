@@ -1885,8 +1885,11 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                     deviceSpecificSettings.mergeFrom(coordinatorDeviceSettings);
                 }
             }
+            // CMF Bridge pairs and reconnects the watch on its own, so it leaves out the authentication and connection screens.
+            final boolean cmfWatch = "cmf".equals(nodomain.freeyourgadget.gadgetbridge.BuildConfig.FLAVOR)
+                    && coordinator instanceof nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchProCoordinator;
             final int[] supportedAuthSettings = coordinator.getSupportedDeviceSpecificAuthenticationSettings();
-            if (supportedAuthSettings != null && supportedAuthSettings.length > 0) {
+            if (!cmfWatch && supportedAuthSettings != null && supportedAuthSettings.length > 0) {
                 deviceSpecificSettings.addRootScreen(
                         DeviceSpecificSettingsScreen.AUTHENTICATION,
                         supportedAuthSettings
@@ -1894,7 +1897,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             }
 
             final int[] supportedConnectionSettings = coordinator.getSupportedDeviceSpecificConnectionSettings();
-            if (supportedConnectionSettings.length > 0) {
+            if (!cmfWatch && supportedConnectionSettings.length > 0) {
                 deviceSpecificSettings.addRootScreen(
                         DeviceSpecificSettingsScreen.CONNECTION,
                         supportedConnectionSettings

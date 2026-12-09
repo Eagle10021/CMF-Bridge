@@ -645,6 +645,40 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                     return true;
                 });
             }
+
+            if (rootKey == null && "cmf".equals(BuildConfig.FLAVOR)) {
+                simplifyForCmf();
+            }
+        }
+
+        /**
+         * CMF Bridge only serves one watch: hides the settings it does not use and lifts Health Connect
+         * to the top level. Weather is automatic (CmfWeather), so its settings stay hidden.
+         */
+        private void simplifyForCmf() {
+            final androidx.preference.PreferenceScreen root = getPreferenceScreen();
+            final Preference anchor = findPreference("pref_category_notifications");
+            int order = anchor != null ? anchor.getOrder() + 1 : 100;
+            for (final String key : new String[]{"pref_category_healthconnect"}) {
+                final Preference p = findPreference(key);
+                if (p != null && p.getParent() != null && p.getParent() != root) {
+                    p.getParent().removePreference(p);
+                    p.setOrder(order++);
+                    p.setIconSpaceReserved(true);
+                    root.addPreference(p);
+                }
+            }
+            final Preference healthConnect = findPreference("pref_category_healthconnect");
+            if (healthConnect != null) {
+                healthConnect.setSummary("Share steps, sleep and heart rate with other health apps");
+            }
+            for (final String key : new String[]{
+                    "pref_category_maps", "pref_category_elevation_correction", "pref_screen_automations",
+                    "pref_screen_quick_settings", "pref_screen_external_integrations", "pref_discovery_pairing",
+                    "pref_key_development", "pref_screen_deprecated_functionalities"}) {
+                final Preference p = findPreference(key);
+                if (p != null) p.setVisible(false);
+            }
         }
 
         /*
