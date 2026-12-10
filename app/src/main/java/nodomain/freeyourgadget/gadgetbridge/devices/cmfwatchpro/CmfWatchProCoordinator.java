@@ -203,22 +203,30 @@ public class CmfWatchProCoordinator extends AbstractBLEDeviceCoordinator {
         if (!"cmf".equals(nodomain.freeyourgadget.gadgetbridge.BuildConfig.FLAVOR)) {
             return super.getCustomActions();
         }
-        return Collections.singletonList(new nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction() {
+        return java.util.Arrays.asList(
+                cardAction("cmf_watch_faces", "Watch faces", R.drawable.ic_cmf_watch_face, CmfWatchFacesActivity.class),
+                cardAction("cmf_widgets", "Widgets", R.drawable.ic_cmf_widgets, CmfWidgetsActivity.class)
+        );
+    }
+
+    private static nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction cardAction(
+            final String id, final String title, final int icon, final Class<?> activity) {
+        return new nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction() {
             @NonNull
             @Override
             public String getId() {
-                return "cmf_watch_faces";
+                return id;
             }
 
             @Override
             public int getIcon(@NonNull final GBDevice device) {
-                return R.drawable.ic_cmf_watch_face;
+                return icon;
             }
 
             @NonNull
             @Override
             public String getDescription(@NonNull final GBDevice device, @NonNull final Context context) {
-                return "Watch faces";
+                return title;
             }
 
             @Override
@@ -228,11 +236,11 @@ public class CmfWatchProCoordinator extends AbstractBLEDeviceCoordinator {
 
             @Override
             public void onClick(@NonNull final GBDevice device, @NonNull final Context context) {
-                final android.content.Intent intent = new android.content.Intent(context, CmfWatchFacesActivity.class);
+                final android.content.Intent intent = new android.content.Intent(context, activity);
                 intent.putExtra(GBDevice.EXTRA_DEVICE, device);
                 context.startActivity(intent);
             }
-        });
+        };
     }
 
     @Override

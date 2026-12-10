@@ -112,6 +112,8 @@ class CmfWatchFacesActivity : AbstractGBActivity() {
         for (f in faces) list.addView(row(f))
     }
 
+    private val active: Int get() = FaceStudio.activeFace()?.id ?: 0
+
     private fun row(f: FaceStudio.InstalledFace): View {
         val card = MaterialCardView(this).apply {
             radius = dp(24).toFloat()
@@ -120,6 +122,7 @@ class CmfWatchFacesActivity : AbstractGBActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { bottomMargin = dp(8) }
             setOnClickListener { replaceId = f.id; pickFile.launch(arrayOf("*/*")) }
+            setOnLongClickListener { confirmDelete(f, f.id == active); true }
         }
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -160,9 +163,10 @@ class CmfWatchFacesActivity : AbstractGBActivity() {
         })
         texts.addView(TextView(this).apply {
             text = when {
-                f.ours -> "From Face Studio · tap to replace"
-                f.group.isNotEmpty() -> "${f.group} · tap to replace"
-                else -> "Tap to replace"
+                f.id == active -> "On the watch now · tap to replace"
+                f.ours -> "From Face Studio · tap to replace, hold to delete"
+                f.group.isNotEmpty() -> "${f.group} · tap to replace, hold to delete"
+                else -> "Tap to replace, hold to delete"
             }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
@@ -249,6 +253,27 @@ class CmfWatchFacesActivity : AbstractGBActivity() {
                 val problem = FaceStudio.install(data, oldId)
                 if (problem != null) GB.toast(this, "Can't install: $problem", Toast.LENGTH_LONG, GB.WARN)
                 else GB.toast(this, "Installing “$name”…", Toast.LENGTH_SHORT, GB.INFO)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Deletes a face from the watch; the watch refuses to delete the face on its screen. */
+    private fun confirmDelete(f: FaceStudio.InstalledFace, onScreen: Boolean) {
+        if (onScreen) {
+            MaterialAlertDialogBuilder(this).setTitle("“${f.name}” is on the watch")
+                .setMessage("Switch the watch to another face first, then delete this one.")
+                .setPositiveButton(android.R.string.ok, null).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Delete “${f.name}”?")
+            .setMessage(if (f.ours) "It is removed from the watch. You can send it again from Face Studio."
+                        else "It is removed from the watch and its slot becomes free.")
+            .setPositiveButton("Delete") { _, _ ->
+                val problem = FaceStudio.delete(f.id)
+                if (problem != null) GB.toast(this, "Can't delete: $problem", Toast.LENGTH_LONG, GB.WARN)
+                else GB.toast(this, "Deleting “${f.name}”…", Toast.LENGTH_SHORT, GB.INFO)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

@@ -187,7 +187,8 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
         if (fwHelper.isWatchface()) {
             faceName = FaceStudio.faceName(fwHelper.getBytes());
             faceOldId = FaceStudio.takeOldId();
-            faceNewId = FaceStudio.newIdFor(faceName, faceOldId);
+            // A delete is an upload with new id 0; the file is only filler.
+            faceNewId = FaceStudio.takeDelete() ? 0 : FaceStudio.newIdFor(faceName, faceOldId);
             mSupport.sendData(
                     "transfer watchface init request",
                     CmfCommand.DATA_TRANSFER_WATCHFACE_INIT_1_REQUEST,
@@ -252,8 +253,12 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
         mSupport.sendData("transfer finish", commandReply, (byte) 0xa5);
 
         if (watchface) {
-            if (ok) {
+            if (ok && faceNewId == 0) {
+                FaceStudio.onDeleted(faceOldId);
+            } else if (ok) {
                 FaceStudio.onInstalled(faceNewId, faceName, faceOldId);
+            } else if (payload[0] == 0x0a && faceNewId == 0) {
+                FaceStudio.onFailed("that face is not installed, or it is the one on the watch's screen");
             } else if (payload[0] == 0x0a) {
                 FaceStudio.onFailed("the watch refused to replace that face (same face id, or no free slot)");
             } else {

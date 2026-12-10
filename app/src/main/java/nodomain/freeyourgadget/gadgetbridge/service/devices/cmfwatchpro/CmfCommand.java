@@ -68,6 +68,9 @@ public enum CmfCommand {
     DATA_TRANSFER_WATCHFACE_INIT_2_V2_REPLY(0xffff, 0xa075),
     // Installed watchfaces: byte 3 = capacity, then u32 LE ids (0xffffffff = empty slot)
     WATCHFACE_LIST(0xffff, 0xa055),
+    // Widget screens: request with 00 to read (reply = layout), or with a layout to write (reply = 00).
+    WIDGETS_REQUEST(0xffff, 0x906d),
+    WIDGETS_REPLY(0xffff, 0xa06d),
     DO_NOT_DISTURB(0x0099, 0x0001),
     FACTORY_RESET(0x009a, 0x0001),
     FIND_PHONE(0x005b, 0x0001),

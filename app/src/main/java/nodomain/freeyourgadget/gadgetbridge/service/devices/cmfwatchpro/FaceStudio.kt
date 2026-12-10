@@ -46,6 +46,9 @@ import kotlin.concurrent.thread
  *  - POST /face           body = face .bin, header X-Old-Id = face id to replace (0 = free slot)
  *  - GET  /watch-faces    installed faces as JSON
  *  - POST /refresh        asks the watch for its face list again
+ *  - GET  /widgets        last widget layout reply as hex (and asks the watch for a new one)
+ *  - POST /delete         header X-Old-Id = face id to delete; optional body = any face .bin used as
+ *                         transfer filler (otherwise a face file saved on this phone)
  */
 object FaceStudio {
     private val LOG = LoggerFactory.getLogger(FaceStudio::class.java)
@@ -61,6 +64,9 @@ object FaceStudio {
 
     /** Old id for the next watch-face upload, set by the receiver just before it starts an install. */
     @Volatile private var pendingOldId = 0
+
+    /** The next watch-face upload deletes [pendingOldId] (new id 0) instead of installing. */
+    @Volatile private var pendingDelete = false
 
     @Volatile var support: CmfWatchProSupport? = null
         private set
@@ -128,28 +134,58 @@ object FaceStudio {
     @JvmStatic
     fun takeOldId(): Int = pendingOldId.also { pendingOldId = 0 }
 
+    /** True once when the upload that is starting is a delete; the watch takes it as new id 0. */
+    @JvmStatic
+    fun takeDelete(): Boolean = pendingDelete.also { pendingDelete = false }
+
     @JvmStatic
     fun newIdFor(name: String?, oldId: Int): Int =
         if (name == null) SecureRandom().nextInt(0x7FFF0000) + 10000 else dialIds(name).first { it != oldId }
 
     // ---- watch events ----------------------------------------------------------------------
 
-    /** Installed-face list (0xa055): byte 3 = capacity, then u32 LE ids from offset 4 (0xffffffff = empty). */
+    /**
+     * Installed-face list (0xa055), sent by the watch once after login: byte 1 = position of the face
+     * on screen (1-based slot),
+     * byte 3 = capacity, then u32 LE ids per slot from offset 4 (0xffffffff = empty).
+     */
     @JvmStatic
     fun onFaceList(payload: ByteArray) {
         if (!::app.isInitialized) return
         val ids = mutableListOf<Int>()
+        var activeId = 0
+        val activeSlot = payload.getOrNull(1)?.toInt()?.and(0xff) ?: 0
         var off = 4
+        var slot = 1
         while (off + 4 <= payload.size) {
             val v = (payload[off].toLong() and 0xff) or ((payload[off + 1].toLong() and 0xff) shl 8) or
                 ((payload[off + 2].toLong() and 0xff) shl 16) or ((payload[off + 3].toLong() and 0xff) shl 24)
-            if (v != 0xFFFFFFFFL) ids += v.toInt()
+            if (v != 0xFFFFFFFFL) {
+                ids += v.toInt()
+                if (slot == activeSlot) activeId = v.toInt()
+            }
             off += 4
+            slot++
         }
         val capacity = payload.getOrNull(3)?.toInt()?.and(0xff) ?: 0
         prefs.edit().putString("ids", ids.joinToString(",")).putLong("at", System.currentTimeMillis())
-            .putInt("capacity", capacity).apply()
-        LOG.info("Watch lists {} faces (capacity {})", ids.size, capacity)
+            .putInt("capacity", capacity).putInt("active", activeId).apply()
+        LOG.info("Watch lists {} faces (capacity {}), slot {} on screen = {}", ids.size, capacity, activeSlot, activeId)
+        refreshDeviceCard()
+    }
+
+    /** The face on the watch's screen, as of the last face list; null when unknown. */
+    @JvmStatic
+    fun activeFace(): InstalledFace? {
+        if (!::app.isInitialized) return null
+        val id = prefs.getInt("active", 0)
+        return if (id == 0) null else faces().firstOrNull { it.id == id }
+    }
+
+    /** Redraws the watch's card in the device list (its icon shows the face on screen). */
+    private fun refreshDeviceCard() {
+        GBApplication.app().deviceManager.devices.firstOrNull { it.deviceCoordinator is CmfWatchProCoordinator }
+            ?.sendDeviceUpdateIntent(app)
     }
 
     @JvmStatic
@@ -158,8 +194,19 @@ object FaceStudio {
         val added = added().filterKeys { it != oldId && it != newId }.map { "${it.key}|${it.value}" }.toMutableSet()
         added += "$newId|${name ?: "Face $newId"}"
         val stock = stockIds().filter { it != oldId }
-        prefs.edit().putStringSet("added", added).putString("ids", stock.joinToString(",")).apply()
+        // The watch shows a face as soon as it is installed; its face list only arrives after the next login.
+        prefs.edit().putStringSet("added", added).putString("ids", stock.joinToString(",")).putInt("active", newId).apply()
         GB.toast(app, "Installed “${name ?: newId}” on the watch", Toast.LENGTH_LONG, GB.INFO)
+        refreshDeviceCard()
+    }
+
+    @JvmStatic
+    fun onDeleted(oldId: Int) {
+        if (!::app.isInitialized) return
+        val gone = faces().firstOrNull { it.id == oldId }?.name ?: "Face $oldId"
+        val added = added().filterKeys { it != oldId }.map { "${it.key}|${it.value}" }.toSet()
+        prefs.edit().putStringSet("added", added).putString("ids", stockIds().filter { it != oldId }.joinToString(",")).apply()
+        GB.toast(app, "Deleted “$gone” from the watch", Toast.LENGTH_LONG, GB.INFO)
     }
 
     @JvmStatic
@@ -235,6 +282,28 @@ object FaceStudio {
         return null
     }
 
+    /**
+     * Deletes face [id] from the connected watch. The watch takes a delete as an upload with new id 0,
+     * so a valid face file rides along as filler: [filler], or else a face saved on this phone.
+     * Returns null when the delete has started, otherwise why it could not.
+     */
+    @JvmStatic
+    fun delete(id: Int, filler: ByteArray? = null): String? {
+        val device = connectedWatch() ?: return "the watch is not connected"
+        val dir = File(app.filesDir, "faces").apply { mkdirs() }
+        val file = if (filler != null) {
+            if (faceName(filler) == null) return "the filler is not a watch-face file"
+            File(app.cacheDir, "delete-filler.bin").apply { writeBytes(filler) }
+        } else {
+            dir.listFiles { f -> f.name.endsWith(".bin") }?.minByOrNull { it.length() }
+                ?: return "no face file saved on this phone to carry the delete; send one from Face Studio first"
+        }
+        pendingOldId = id
+        pendingDelete = true
+        GBApplication.deviceService(device).onInstallApp(Uri.fromFile(file), Bundle())
+        return null
+    }
+
     private fun json(): String {
         val arr = JSONArray()
         for (f in faces()) {
@@ -242,7 +311,8 @@ object FaceStudio {
                 f.preview?.let { put("preview", it) }
             })
         }
-        return JSONObject().put("faces", arr).put("readAt", readAt()).put("capacity", capacity()).toString()
+        return JSONObject().put("faces", arr).put("readAt", readAt()).put("capacity", capacity())
+            .put("active", prefs.getInt("active", 0)).toString()
     }
 
     // ---- network ---------------------------------------------------------------------------
@@ -314,6 +384,24 @@ object FaceStudio {
                 val problem = install(data, headers["x-old-id"]?.toIntOrNull() ?: 0)
                 if (problem != null) reply(if (problem.startsWith("not a")) 400 else 503, problem)
                 else reply(200, "received ${faceName(data)}, installing")
+            }
+            method == "GET" && path == "/widgets" -> {
+                // Last widget layout as hex; also asks the watch for a fresh one.
+                CmfWidgets.request()
+                reply(200, CmfWidgets.lastRaw?.joinToString("") { "%02x".format(it) } ?: "none yet")
+            }
+            method == "POST" && path == "/delete" -> {
+                val id = headers["x-old-id"]?.toIntOrNull()?.takeIf { it != 0 } ?: return reply(400, "X-Old-Id required")
+                val len = headers["content-length"]?.toIntOrNull() ?: 0
+                if (len > 8 * 1024 * 1024) return reply(413, "too large")
+                val filler = if (len > 0) ByteArray(len).also { data ->
+                    var got = 0
+                    while (got < len) { val n = input.read(data, got, len - got); if (n < 0) break; got += n }
+                    if (got != len) return reply(400, "short body")
+                } else null
+                val problem = delete(id, filler)
+                if (problem != null) reply(if (problem.startsWith("the filler")) 400 else 503, problem)
+                else reply(200, "deleting $id")
             }
             else -> reply(404, "not found")
         }

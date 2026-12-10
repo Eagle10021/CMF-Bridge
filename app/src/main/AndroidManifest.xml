@@ -856,6 +856,10 @@
             android:label="Watch faces"
             android:exported="false" />
         <activity
+            android:name=".devices.cmfwatchpro.CmfWidgetsActivity"
+            android:label="Widgets"
+            android:exported="false" />
+        <activity
             android:name=".activities.AboutActivity"
             android:label="@string/about_activity_title"
             android:parentActivityName=".activities.ControlCenterv2"
@@ -1509,6 +1513,8 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- CMF Bridge: widget pictures are read from the Nothing X app when it is installed. -->
+        <package android:name="com.nothing.smartcenter" />
 
         <!--
              This is required such that the app can query and resolve packages that have written

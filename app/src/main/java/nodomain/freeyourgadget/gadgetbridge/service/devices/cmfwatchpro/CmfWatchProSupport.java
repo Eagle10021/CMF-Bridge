@@ -497,6 +497,9 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
             case WATCHFACE_LIST:
                 FaceStudio.onFaceList(payload);
                 return;
+            case WIDGETS_REPLY:
+                CmfWidgets.onReply(payload);
+                return;
             default:
                 LOG.warn("Unhandled command: {}", cmd);
         }

@@ -19,6 +19,10 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.adapter;
 
+import com.google.android.material.color.MaterialColors;
+import android.graphics.Bitmap;
+import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchIcon;
 import static nodomain.freeyourgadget.gadgetbridge.model.DeviceService.ACTION_CONNECT;
 
 import android.annotation.SuppressLint;
@@ -238,6 +242,26 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
         }
     }
 
+    /** CMF watches show the face on their screen inside the icon; false when it is not known. */
+    private static boolean setCmfWatchIcon(final ViewHolder holder, final boolean connected) {
+        final Context iconContext = connected ? holder.connectedIconContext : holder.deviceImageView.getContext();
+        final int color = MaterialColors.getColor(iconContext, R.attr.deviceIconOnPrimary, Color.WHITE);
+        final Bitmap icon = CmfWatchIcon.render(192, color);
+        if (icon == null) {
+            return false;
+        }
+        holder.deviceImageView.setImageBitmap(icon);
+        holder.deviceImageView.setBackground(AppCompatResources.getDrawable(iconContext, R.drawable.device_card_icon_bg));
+        if (connected) {
+            holder.deviceImageView.setColorFilter(null);
+        } else {
+            final ColorMatrix colorMatrix = new ColorMatrix();
+            colorMatrix.setSaturation(0);
+            holder.deviceImageView.setColorFilter(new ColorMatrixColorFilter(colorMatrix));
+        }
+        return true;
+    }
+
     private void showDeviceFolder(ViewHolder holder, final GBDeviceFolder folder) {
         holder.container.setVisibility(View.VISIBLE);
         holder.deviceNameLabel.setText(folder.getName());
@@ -358,7 +382,9 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
             }
         });
 
-        setDeviceIcon(holder, device.getDeviceCoordinator().getDefaultIconResource(), device.isInitialized());
+        if (!(device.getDeviceCoordinator() instanceof CmfWatchProCoordinator) || !setCmfWatchIcon(holder, device.isInitialized())) {
+            setDeviceIcon(holder, device.getDeviceCoordinator().getDefaultIconResource(), device.isInitialized());
+        }
 
         holder.deviceNameLabel.setText(getUniqueDeviceName(device));
 
