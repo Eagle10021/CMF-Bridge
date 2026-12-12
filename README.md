@@ -60,6 +60,8 @@ Everything else Gadgetbridge offers still works. CMF Bridge installs as its own 
 | Dashboard | Watch card | Watch faces |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/dashboard.png" width="240" alt="Dashboard"> | <img src="docs/screenshots/devices.png" width="240" alt="Watch card"> | <img src="docs/screenshots/watch-faces.png" width="240" alt="Watch faces"> |
+| **Colours** | **Directions** | **Sounds** |
+| <img src="docs/screenshots/colours.png" width="240" alt="Choosing the colours of the watch's menus"> | <img src="docs/screenshots/directions.png" width="240" alt="Directions screen settings with a preview of the watch"> | <img src="docs/screenshots/sounds.png" width="240" alt="Replacing the watch's sounds"> |
 | **Menu** | **Settings** | **Watch settings** |
 | <img src="docs/screenshots/menu.png" width="240" alt="Side menu"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings"> | <img src="docs/screenshots/watch-settings.png" width="240" alt="Watch settings"> |
 | **About** | | |
