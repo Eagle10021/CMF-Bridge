@@ -236,6 +236,23 @@ def phone_faces(url, token):
         return json.loads(r.read())
 
 
+def phone_colors(url, token, page, style=None):
+    """Reads colours from the phone, or sends new ones (page: maps, maps-test or colors, see FaceStudio.kt)."""
+    import urllib.error
+    import urllib.request
+    data = None if style is None else json.dumps(style).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/" + page, data=data,
+                                 headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            text = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise RuntimeError("the phone needs a newer CMF Bridge") from None
+        raise RuntimeError(e.read().decode("utf-8", "replace")) from None
+    return {"phone": text} if page == "maps-test" else json.loads(text)
+
+
 def fonts():
     found = {}
     for d in FONT_DIRS:
@@ -344,6 +361,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"saved_token": bool(phone_token("")), "url": "http://lynx:47191"})
             if path == "/api/phone-faces":
                 return self.reply(200, name_own_faces(phone_faces(body["url"], phone_token(body.get("token")))))
+            if path == "/api/phone-maps":
+                return self.reply(200, phone_colors(body["url"], phone_token(body.get("token")),
+                                                     "maps-test" if body.get("test") else "maps", body.get("style")))
+            if path == "/api/phone-colors":
+                return self.reply(200, phone_colors(body["url"], phone_token(body.get("token")), "colors", body.get("style")))
             if path == "/api/firmware-block":
                 return self.reply(200, set_firmware_block(bool(body.get("on"))))
             if path == "/api/projects/delete":

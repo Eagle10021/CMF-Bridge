@@ -75,6 +75,10 @@ public enum CmfCommand {
     FACTORY_RESET(0x009a, 0x0001),
     FIND_PHONE(0x005b, 0x0001),
     FIND_WATCH(0x005d, 0x0001),
+    /** Only known to the firmware built with --maps. */
+    DIRECTIONS(0x005d, 0x004e),
+    /** Only known to the firmware built with --theme. */
+    INTERFACE_COLORS(0x005d, 0x004f),
     FIRMWARE_VERSION_GET(0xffff, 0x8006),
     FIRMWARE_VERSION_RET(0xffff, 0x0006),
     GOALS_SET(0x005e, 0x0001),

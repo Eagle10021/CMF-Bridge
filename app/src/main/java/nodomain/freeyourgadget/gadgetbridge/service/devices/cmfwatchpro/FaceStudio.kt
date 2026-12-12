@@ -47,6 +47,11 @@ import kotlin.concurrent.thread
  *  - GET  /watch-faces    installed faces as JSON
  *  - POST /refresh        asks the watch for its face list again
  *  - GET  /widgets        last widget layout reply as hex (and asks the watch for a new one)
+ *  - GET  /maps           colours and shape of the directions screen as JSON
+ *  - POST /maps           sets them, or returns to Material You with {"materialYou": true}
+ *  - POST /maps-test      shows an example on the watch, with the colours in the body if there is one
+ *  - GET  /colors         colours of the watch's menus as JSON
+ *  - POST /colors         {"mode": "original" | "phone" | "custom"}, the last with surface, secondary and accent
  *  - POST /delete         header X-Old-Id = face id to delete; optional body = any face .bin used as
  *                         transfer filler (otherwise a face file saved on this phone)
  */
@@ -315,6 +320,14 @@ object FaceStudio {
             .put("active", prefs.getInt("active", 0)).toString()
     }
 
+    private fun mapsJson(): JSONObject = JSONObject().put("enabled", CmfMaps.enabled).put("materialYou", CmfMaps.materialYou)
+        .put("phone", CmfMaps.dynamic(app).json()).put("custom", CmfMaps.custom?.json() ?: JSONObject.NULL)
+
+    private fun colorsJson(): JSONObject = JSONObject().put("mode", CmfColors.mode.name.lowercase())
+        .put("phone", CmfColors.phone(app).json()).put("original", CmfColors.ORIGINAL.json())
+        .put("custom", CmfColors.custom?.json() ?: JSONObject.NULL)
+        .put("connected", support?.device?.isInitialized == true)
+
     // ---- network ---------------------------------------------------------------------------
 
     private fun connectedWatch(): GBDevice? =
@@ -389,6 +402,38 @@ object FaceStudio {
                 // Last widget layout as hex; also asks the watch for a fresh one.
                 CmfWidgets.request()
                 reply(200, CmfWidgets.lastRaw?.joinToString("") { "%02x".format(it) } ?: "none yet")
+            }
+            method == "GET" && path == "/maps" -> reply(200, mapsJson().toString(), "application/json")
+            method == "POST" && (path == "/maps" || path == "/maps-test") -> {
+                val len = headers["content-length"]?.toIntOrNull() ?: 0
+                if (len > 4096) return reply(413, "too large")
+                val data = ByteArray(len); var got = 0
+                while (got < len) { val n = input.read(data, got, len - got); if (n < 0) break; got += n }
+                val wanted = try {
+                    JSONObject(String(data).ifBlank { "{}" })
+                } catch (e: org.json.JSONException) { return reply(400, "not JSON") }
+                val style = try {
+                    if (wanted.has("shape")) CmfMaps.Style.of(wanted) else null
+                } catch (e: Exception) { return reply(400, "colours not understood: ${e.message}") }
+                if (path == "/maps-test") {
+                    return if (CmfMaps.test(app, style ?: CmfMaps.style(app))) reply(200, "shown on the watch") else reply(503, "watch not connected")
+                }
+                if (style != null) CmfMaps.custom = style
+                CmfMaps.materialYou = wanted.optBoolean("materialYou", style == null)
+                reply(200, mapsJson().toString(), "application/json")
+            }
+            method == "GET" && path == "/colors" -> reply(200, colorsJson().toString(), "application/json")
+            method == "POST" && path == "/colors" -> {
+                val len = headers["content-length"]?.toIntOrNull() ?: 0
+                if (len > 4096) return reply(413, "too large")
+                val data = ByteArray(len); var got = 0
+                while (got < len) { val n = input.read(data, got, len - got); if (n < 0) break; got += n }
+                try {
+                    val wanted = JSONObject(String(data))
+                    val mode = CmfColors.Mode.valueOf(wanted.getString("mode").uppercase())
+                    CmfColors.choose(mode, if (mode == CmfColors.Mode.CUSTOM) CmfColors.Palette.of(wanted) else null)
+                } catch (e: Exception) { return reply(400, "colours not understood: ${e.message}") }
+                reply(200, colorsJson().toString(), "application/json")
             }
             method == "POST" && path == "/delete" -> {
                 val id = headers["x-old-id"]?.toIntOrNull()?.takeIf { it != 0 } ?: return reply(400, "X-Old-Id required")

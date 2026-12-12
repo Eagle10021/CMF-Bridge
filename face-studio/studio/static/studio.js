@@ -985,6 +985,131 @@ $("btnGallery").onclick = openGallery;
 $("btnSave").onclick = () => busy($("btnSave"), "Saving…", () => saveProject(false));
 $("btnNew").onclick = () => { if (confirm("Start a new face?")) { project = blankProject(); $("faceName").value = project.name; selected = null; refresh(); } };
 
+/* ---------- directions screen ---------- */
+const MAPS_COLORS = { shapeColor: "Shape", arrow: "Arrow", distance: "Distance", street: "Street", arrival: "Arrival", pill: "Arrival pill" };
+const wavy = (n, depth) => (a) => (1 + depth * Math.cos(n * a)) / (1 + depth);
+const MAPS_SHAPES = { cookie: ["Cookie", wavy(9, 0.055)], circle: ["Circle", () => 1],
+  square: ["Squircle", (a) => (Math.abs(Math.sin(a)) ** 4.5 + Math.abs(Math.cos(a)) ** 4.5) ** (-1 / 4.5)],
+  clover: ["Clover", wavy(4, 0.14)], sun: ["Sunny", wavy(12, 0.04)], flower: ["Flower", wavy(6, 0.07)] };
+const MAPS_PRESETS = {
+  "Pinky Promise": { shapeColor: "#f5d1cf", arrow: "#5e1133", distance: "#ffffff", street: "#fdd6e2", arrival: "#fdd6e2", pill: "#4a2a36" },
+  Phrolova: { shapeColor: "#a3142c", arrow: "#ffdad9", distance: "#ffffff", street: "#ffb3b2", arrival: "#ffdad9", pill: "#3b1114" },
+  Shorekeeper: { shapeColor: "#b9c8ff", arrow: "#122b6b", distance: "#ffffff", street: "#dbe1ff", arrival: "#dbe1ff", pill: "#22305c" },
+};
+let mapsStyle = { shape: "cookie", ...MAPS_PRESETS["Pinky Promise"] }, mapsPhone = null;
+/* Same positions as firmware/maps_screen.c. */
+function drawMaps() {
+  const c = $("mapsCanvas").getContext("2d"), s = mapsStyle, sans = `"Google Sans Flex", "Google Sans", "Outfit", system-ui, sans-serif`;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 466, 466);
+  c.fillStyle = "#000"; c.beginPath(); c.arc(233, 233, 233, 0, Math.PI * 2); c.fill();
+  c.textAlign = "center"; c.font = `500 28px ${sans}`;
+  const eta = "14:52 · 3.4 km", half = c.measureText(eta).width / 2 + 18;
+  c.fillStyle = s.pill; c.beginPath(); c.roundRect(233 - half, 24, 2 * half, 44, 22); c.fill();
+  c.fillStyle = s.arrival; c.fillText(eta, 233, 57);
+  c.fillStyle = s.shapeColor; c.beginPath();
+  for (let k = 0; k < 360; k++) { const a = k * Math.PI / 180, r = 92 * MAPS_SHAPES[s.shape][1](a); c.lineTo(233 + r * Math.sin(a), 170 - r * Math.cos(a)); }
+  c.closePath(); c.fill();
+  c.strokeStyle = s.arrow; c.lineWidth = 13; c.lineCap = c.lineJoin = "round";
+  c.beginPath(); c.moveTo(192, 211); c.lineTo(192, 163); c.arcTo(192, 157, 198, 157, 6); c.lineTo(271, 157); c.moveTo(249, 135); c.lineTo(271, 157); c.lineTo(249, 179); c.stroke();
+  c.fillStyle = s.distance; c.font = `700 84px ${sans}`; c.fillText("200 m", 233, 330);
+  c.fillStyle = s.street; c.font = `600 36px ${sans}`; c.fillText("Rideau Street", 233, 385);
+}
+function showMaps() {
+  const chips = (box, entries) => { $(box).innerHTML = ""; for (const [name, on, pick] of entries) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = name;
+    b.onclick = () => { pick(); showMaps(); }; $(box).appendChild(b); } };
+  const same = (p) => Object.keys(MAPS_COLORS).every((k) => p[k] === mapsStyle[k]);
+  const { shape: _, ...you } = mapsPhone?.phone || {};
+  chips("mapsPresets", Object.entries({ ...(mapsPhone ? { "Phone's colours": you } : {}), ...MAPS_PRESETS })
+    .map(([name, p]) => [name, same(p), () => Object.assign(mapsStyle, p)]));
+  chips("mapsShapes", Object.entries(MAPS_SHAPES).map(([k, [name]]) => [name, mapsStyle.shape === k, () => { mapsStyle.shape = k; }]));
+  $("mapsColors").innerHTML = "";
+  for (const [k, name] of Object.entries(MAPS_COLORS)) {
+    const l = document.createElement("label"); l.innerHTML = `<span></span><input type="color">`;
+    l.querySelector("span").textContent = name; const i = l.querySelector("input"); i.value = mapsStyle[k];
+    i.oninput = () => { mapsStyle[k] = i.value; drawMaps(); }; i.onchange = showMaps;
+    $("mapsColors").appendChild(l);
+  }
+  drawMaps();
+}
+async function callMaps(body) {
+  return api("/api/phone-maps", { url: localStorage.phoneUrl || "http://lynx:47191", token: localStorage.phoneToken || "", ...body });
+}
+function noteMaps(r, text) {
+  mapsPhone = r;
+  $("mapsNote").textContent = text || `The phone uses ${r.materialYou ? "its Material You colours" : "colours from here"}.` +
+    (r.enabled ? "" : " Directions are switched off in CMF Bridge.");
+}
+$("btnMaps").onclick = async () => {
+  showMaps(); $("mapsNote").textContent = "Asking your phone…"; $("mapsDialog").showModal();
+  try { const r = await callMaps({}); mapsStyle = { ...(r.custom && !r.materialYou ? r.custom : r.phone) }; noteMaps(r); showMaps(); }
+  catch (e) { $("mapsNote").textContent = `Couldn't read the phone: ${e.message}`; }
+};
+async function mapsAction(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { $("mapsNote").textContent = "Failed: " + e.message; } finally { btn.disabled = false; }
+}
+$("mapsSend").onclick = () => mapsAction($("mapsSend"), async () => { noteMaps(await callMaps({ style: mapsStyle })); showMaps(); });
+$("mapsYou").onclick = () => mapsAction($("mapsYou"), async () => {
+  const r = await callMaps({ style: { materialYou: true } }); mapsStyle = { ...r.phone }; noteMaps(r); showMaps(); });
+$("mapsTest").onclick = () => mapsAction($("mapsTest"), async () => {
+  await callMaps({ style: mapsStyle, test: true }); $("mapsNote").textContent = "Sent: it shows on the watch for a few seconds, if its firmware has the screen."; });
+
+/* ---------- watch colours ---------- */
+const UI_COLORS = { surface: "Buttons and circles", secondary: "Secondary text", accent: "Accent" };
+const UI_PRESETS = {
+  "Pinky Promise": { surface: "#46302e", secondary: "#d0adaa", accent: "#c26a70" },
+  "Piggy Pink": { surface: "#432b35", secondary: "#d3a9b7", accent: "#c75f86" },
+  Phrolova: { surface: "#3f191c", secondary: "#d69c9c", accent: "#c22a3f" },
+  Shorekeeper: { surface: "#1c2e4f", secondary: "#9fb4da", accent: "#4a7fd6" },
+};
+let uiColors = { ...UI_PRESETS["Pinky Promise"] }, uiPhone = null;
+function drawColors() {
+  const c = $("colorsCanvas").getContext("2d"), s = uiColors, sans = `"Google Sans Flex", "Google Sans", "Outfit", system-ui, sans-serif`;
+  const disc = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+  const line = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+  c.clearRect(0, 0, 466, 466); disc(233, 233, 233, "#000");
+  for (const [x, y] of [[110, 165], [233, 120], [356, 165]]) disc(x, y, 56, s.surface);
+  c.strokeStyle = c.fillStyle = "#fff"; c.lineWidth = 6; c.lineCap = c.lineJoin = "round";
+  c.beginPath(); c.arc(110, 165, 22, 0, Math.PI * 2); c.stroke(); line([[110, 151], [110, 166], [120, 172]]);
+  line([[206, 122], [221, 122], [229, 103], [239, 139], [246, 122], [260, 122]]);
+  line([[334, 150], [378, 150]]); line([[334, 165], [378, 165]]); line([[334, 180], [364, 180]]);
+  c.textAlign = "center"; c.fillStyle = "#fff"; c.font = `600 34px ${sans}`; c.fillText("Good morning", 233, 270);
+  c.fillStyle = s.secondary; c.font = `500 28px ${sans}`; c.fillText("No notifications", 233, 308);
+  disc(168, 375, 50, s.surface); disc(298, 375, 50, s.accent);
+  line([[154, 361], [182, 389]]); line([[182, 361], [154, 389]]); line([[278, 376], [293, 390], [320, 362]]);
+}
+function showColors() {
+  const same = (p) => Object.keys(UI_COLORS).every((k) => p[k] === uiColors[k]);
+  $("colorsPresets").innerHTML = "";
+  for (const [name, p] of Object.entries({ ...(uiPhone ? { "Phone's colours": uiPhone.phone } : {}), ...UI_PRESETS })) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (same(p) ? " on" : ""); b.textContent = name;
+    b.onclick = () => { uiColors = { ...p }; showColors(); }; $("colorsPresets").appendChild(b);
+  }
+  $("colorsInputs").innerHTML = "";
+  for (const [k, name] of Object.entries(UI_COLORS)) {
+    const l = document.createElement("label"); l.innerHTML = `<span></span><input type="color">`;
+    l.querySelector("span").textContent = name; const i = l.querySelector("input"); i.value = uiColors[k];
+    i.oninput = () => { uiColors[k] = i.value; drawColors(); }; i.onchange = showColors;
+    $("colorsInputs").appendChild(l);
+  }
+  drawColors();
+}
+async function callColors(btn, style) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = uiPhone = await api("/api/phone-colors", { url: localStorage.phoneUrl || "http://lynx:47191", token: localStorage.phoneToken || "", style });
+    uiColors = { ...(r.mode === "custom" ? r.custom : r.mode === "phone" ? r.phone : style ? r.original : uiColors) };
+    $("colorsNote").textContent = { original: "The watch uses its original colours.", phone: "The watch follows your phone's colours.", custom: "The watch uses colours from here." }[r.mode] +
+      (r.connected ? "" : " It isn't connected right now, so changes reach it the next time it is.");
+    showColors();
+  } catch (e) { $("colorsNote").textContent = `Couldn't reach the phone: ${e.message}`; } finally { if (btn) btn.disabled = false; }
+}
+$("btnColors").onclick = () => { showColors(); $("colorsNote").textContent = "Asking your phone…"; $("colorsDialog").showModal(); callColors(); };
+$("colorsSend").onclick = () => callColors($("colorsSend"), { mode: "custom", ...uiColors });
+$("colorsPhone").onclick = () => callColors($("colorsPhone"), { mode: "phone" });
+$("colorsOriginal").onclick = () => callColors($("colorsOriginal"), { mode: "original" });
+
 /* ---------- menu: firmware block ---------- */
 function showFw(st, animate) {
   const knob = $("fwBlock").nextElementSibling;

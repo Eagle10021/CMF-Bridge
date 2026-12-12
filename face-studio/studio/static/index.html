@@ -14,6 +14,8 @@
   <button id="btnNew" class="tonal">New</button>
   <button id="btnGallery" class="tonal">Gallery</button>
   <button id="btnSave" class="tonal">Save</button>
+  <button id="btnMaps" class="tonal" title="Colours and shape of the watch's directions screen">Directions screen</button>
+  <button id="btnColors" class="tonal" title="Colours of the watch's menus, buttons and icons">Watch colours</button>
   <button id="btnDownload" class="tonal">Download .bin</button>
   <button id="btnSend" class="filled">Send to watch</button>
   <div class="menuwrap">
@@ -100,6 +102,41 @@
     <label>Phone address <input id="phoneUrl" placeholder="http://lynx:47191" value="http://lynx:47191"></label>
     <label>Phone token <input id="phoneToken" type="password" autocomplete="off" placeholder="CMF Bridge: Watch faces, Copy token"></label>
     <menu><button value="cancel" class="text">Cancel</button><button id="sendGo" value="go" class="filled">Send</button></menu>
+  </form>
+</dialog>
+<dialog id="mapsDialog">
+  <form method="dialog">
+    <h2>Directions screen</h2>
+    <div class="mapsbody">
+      <canvas id="mapsCanvas" width="466" height="466" aria-label="Preview of the directions screen"></canvas>
+      <div>
+        <b>Start from</b>
+        <div id="mapsPresets" class="chips"></div>
+        <b>Shape</b>
+        <div id="mapsShapes" class="chips"></div>
+        <div id="mapsColors"></div>
+      </div>
+    </div>
+    <p id="mapsNote" class="hint"></p>
+    <menu><button class="text">Close</button><button id="mapsYou" type="button" class="text">Use Material You</button>
+      <button id="mapsTest" type="button" class="tonal">Show on watch</button><button id="mapsSend" type="button" class="filled">Use these colours</button></menu>
+  </form>
+</dialog>
+<dialog id="colorsDialog">
+  <form method="dialog">
+    <h2>Watch colours</h2>
+    <div class="mapsbody">
+      <canvas id="colorsCanvas" width="466" height="466" aria-label="Preview of the watch's menu in these colours"></canvas>
+      <div>
+        <b>Start from</b>
+        <div id="colorsPresets" class="chips"></div>
+        <div id="colorsInputs"></div>
+        <p class="hint">Changes the menus, buttons and icons. Watch faces, widget pictures, other apps' logos and red warnings stay as they are.</p>
+      </div>
+    </div>
+    <p id="colorsNote" class="hint"></p>
+    <menu><button class="text">Close</button><button id="colorsOriginal" type="button" class="text">Original</button>
+      <button id="colorsPhone" type="button" class="tonal">Match my phone</button><button id="colorsSend" type="button" class="filled">Use these colours</button></menu>
   </form>
 </dialog>
 <dialog id="wallDialog">

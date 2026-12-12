@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cmf_widget_bg">#FF1C1B1D</color>
+    <color name="cmf_widget_on">#FFE6E1E5</color>
+    <color name="cmf_widget_on_low">#FFCAC4D0</color>
+    <color name="cmf_widget_primary">#FFFFB1C8</color>
+    <color name="cmf_widget_track">#FF8C4A60</color>
+    <color name="cmf_widget_hero">#FF6F3349</color>
+    <color name="cmf_widget_on_hero">#FFFFD9E2</color>
+    <color name="cmf_widget_heart">#FF5C3F2B</color>
+    <color name="cmf_widget_on_heart">#FFFFDCC2</color>
+    <color name="cmf_widget_sleep">#FF4A4458</color>
+    <color name="cmf_widget_on_sleep">#FFE8DEF8</color>
+    <color name="cmf_widget_plain">#FF2B292D</color>
+    <color name="cmf_widget_on_plain">#FFE6E1E5</color>
+</resources>

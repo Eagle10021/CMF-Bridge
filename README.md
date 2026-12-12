@@ -26,6 +26,9 @@ to the phone.
 - [Watch faces](#watch-faces)
 - [Widgets](#widgets)
 - [Custom widget art](#custom-widget-art)
+- [Home-screen widget](#home-screen-widget)
+- [Colours](#colours)
+- [Sounds](#sounds)
 - [Weather](#weather)
 - [Face Studio](#face-studio)
 - [How face uploads work](#how-face-uploads-work)
@@ -71,8 +74,8 @@ Everything else Gadgetbridge offers still works. CMF Bridge installs as its own 
 | Path | What it is |
 |---|---|
 | `app/src/cmf/` | CMF Bridge's own name, icon, artwork, colours and wording |
-| `app/src/main/.../cmfwatchpro/` | Watch support, with CMF Bridge's additions: `FaceStudio.kt` (face list, installs, the Face Studio receiver), `CmfWeather.kt`, `CmfWatchFacesActivity.kt`, `CmfWidgets.kt` + `CmfWidgetsActivity.kt` (widget screens), `CmfWatchIcon.kt` |
-| `firmware/` | The optional widget-art firmware patcher (see [Custom widget art](#custom-widget-art)) |
+| `app/src/main/.../cmfwatchpro/` | Watch support, with CMF Bridge's additions: `FaceStudio.kt` (face list, installs, the Face Studio receiver), `CmfWeather.kt`, `CmfWatchFacesActivity.kt`, `CmfWidgets.kt` + `CmfWidgetsActivity.kt` (widget screens), `CmfWatchIcon.kt`, `CmfSounds.kt` + `CmfSoundsActivity.kt` + `CmfSoundFile.kt` (watch sounds) |
+| `firmware/` | The optional firmware patcher for [widget art](#custom-widget-art) and [sounds](#sounds) |
 | `face-studio/` | Face Studio, the face editor for Linux (see [Face Studio](#face-studio)) |
 | `GADGETBRIDGE.md` | Gadgetbridge's own README |
 | everything else | Gadgetbridge, as upstream ships it |
@@ -131,6 +134,34 @@ The pictures behind the widgets are part of the watch's firmware. [`firmware/`](
 builds a firmware image with new widget backgrounds, from a stock image you download yourself. **It modifies your
 watch's firmware, can break the watch and is entirely at your own risk**: read [its README](firmware/README.md) in
 full first.
+
+## Home-screen widget
+
+**Watch at a glance** is an Android widget with everything in one place: steps against your goal, distance, the latest
+heart rate and today's curve, last night's sleep, blood oxygen, stress and the watch's battery.
+
+- It has four layouts and picks one for the size you give it, from one low row to a full card.
+- Tap a number to open its chart. The round buttons sync the watch and make it ring.
+- The colours come from your wallpaper (Android 12 and later) and follow the dark theme.
+
+It works in any launcher that can show Android widgets.
+
+## Colours
+
+**Colours** on the watch's card changes the greys and the orange of the watch's own menus, settings and apps: to match
+your phone's wallpaper, to a colour you pick, or back to the original. Face Studio has the same choices. Watch faces,
+photos and warnings keep their colours. This needs a firmware image built with `--theme`; see
+[its README](firmware/README.md). The stock firmware ignores it.
+
+## Sounds
+
+**Sounds** on the watch's card replaces the watch's alarm, notification, call, reminder and find-my-watch sounds. Pick
+one of the phone's sounds or any audio file, choose up to 30 seconds of it, listen, and send it. **Use stock sound**
+puts the original back.
+
+This needs a watch with the modified firmware from [`firmware/`](firmware/README.md), built with `--sounds`. A watch
+without it refuses the sound and keeps its own. Alarms and find
+my watch are confirmed on a real Watch Pro 2; the other sounds use the same player.
 
 ## Weather
 

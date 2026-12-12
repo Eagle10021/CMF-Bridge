@@ -184,6 +184,11 @@ public class CmfWatchProCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
+    public boolean supportsNavigation(@NonNull final GBDevice device) {
+        return nodomain.freeyourgadget.gadgetbridge.service.devices.cmfwatchpro.CmfMaps.getEnabled();
+    }
+
+    @Override
     public int getAlarmSlotCount(final GBDevice device) {
         return 5;
     }
@@ -205,7 +210,10 @@ public class CmfWatchProCoordinator extends AbstractBLEDeviceCoordinator {
         }
         return java.util.Arrays.asList(
                 cardAction("cmf_watch_faces", "Watch faces", R.drawable.ic_cmf_watch_face, CmfWatchFacesActivity.class),
-                cardAction("cmf_widgets", "Widgets", R.drawable.ic_cmf_widgets, CmfWidgetsActivity.class)
+                cardAction("cmf_widgets", "Widgets", R.drawable.ic_cmf_widgets, CmfWidgetsActivity.class),
+                cardAction("cmf_sounds", "Sounds", R.drawable.ic_cmf_sounds, CmfSoundsActivity.class),
+                cardAction("cmf_maps", "Directions", R.drawable.ic_cmf_maps, CmfMapsActivity.class),
+                cardAction("cmf_colors", "Colours", R.drawable.ic_cmf_colors, CmfColorsActivity.class)
         );
     }
 

@@ -42,6 +42,9 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
     private int faceOldId;
     private int faceNewId;
 
+    /** A sound being sent through the watch-face transfer ({@link CmfSounds}); fwHelper stays null then. */
+    private volatile byte[] sound;
+
     public CmfDataUploader(final CmfWatchProSupport support) {
         this.mSupport = support;
     }
@@ -53,6 +56,12 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
                 if (payload[0] != 0x01) {
                     LOG.warn("Got unexpected transfer init 1 reply {}", payload[0]);
                     fwHelper = null;
+                    soundFinished(payload[0]);
+                    return;
+                }
+
+                if (fwHelper == null && sound == null) {
+                    LOG.warn("Got transfer init 1 reply without a transfer");
                     return;
                 }
 
@@ -61,7 +70,7 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
                     v2.put((byte) 3);
                     v2.putInt(faceOldId);
                     v2.putInt(faceNewId);
-                    v2.putInt(fwHelper.getBytes().length);
+                    v2.putInt(uploadBytes().length);
                     LOG.info("Watchface upload: replacing {} with {} ({})", faceOldId, faceNewId, faceName);
                     mSupport.sendData(
                             "transfer watchface init 2 request",
@@ -108,6 +117,10 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
                 if (payload[0] != 0x01) {
                     LOG.warn("Watch refused watchface upload, code {}", payload[0]);
                     fwHelper = null;
+                    if (sound != null) {
+                        soundFinished(payload[0]);
+                        return;
+                    }
                     FaceStudio.onFailed(payload[0] == 0x0a
                             ? "no free slot, or the face to replace is not installed"
                             : "the watch refused it (code " + payload[0] + ")");
@@ -153,7 +166,7 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
                 handleChunkRequest(CmfCommand.DATA_CHUNK_REQUEST_AGPS, payload);
                 return;
             case DATA_CHUNK_REQUEST_WATCHFACE:
-                if (fwHelper == null || !fwHelper.isWatchface()) {
+                if (sound == null && (fwHelper == null || !fwHelper.isWatchface())) {
                     LOG.warn("We are not sending a watchface - refusing request");
                     return;
                 }
@@ -172,8 +185,8 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
     }
 
     public void onInstallApp(final Uri uri) {
-        if (fwHelper != null) {
-            LOG.warn("Already installing {}", fwHelper.getUri());
+        if (fwHelper != null || sound != null) {
+            LOG.warn("Already installing {}", fwHelper != null ? fwHelper.getUri() : "a sound");
             return;
         }
 
@@ -214,6 +227,44 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
         fwHelper = null;
     }
 
+    /** Sends a sound file; newId names the sound slot. Returns false when a transfer is already running. */
+    public boolean sendSound(final byte[] data, final int newId) {
+        if (fwHelper != null || sound != null || !usesV2Init()) {
+            return false;
+        }
+        sound = data;
+        faceName = "sound";
+        faceOldId = CmfSounds.MAGIC_OLD_ID;
+        faceNewId = newId;
+        mSupport.sendData(
+                "transfer sound init request",
+                CmfCommand.DATA_TRANSFER_WATCHFACE_INIT_1_REQUEST,
+                (byte) 0xa5
+        );
+        return true;
+    }
+
+    private byte[] uploadBytes() {
+        return sound != null ? sound : fwHelper.getBytes();
+    }
+
+    /** Ends a sound transfer; code is the watch's answer, 1 meaning accepted. */
+    private void soundFinished(final int code) {
+        if (sound != null) {
+            sound = null;
+            CmfSounds.onFinished(code);
+        }
+    }
+
+    /** Gives up on a sound the watch has stopped asking for. */
+    public void cancelSound() {
+        if (sound != null) {
+            unsetDeviceBusy();
+            updateProgress(100, false);
+            sound = null;
+        }
+    }
+
     private void handleChunkRequest(final CmfCommand commandReply, final byte[] payload) {
         final ByteBuffer buf = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN);
         final int offset = buf.getInt();
@@ -224,17 +275,20 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
 
         final TransactionBuilder builder = mSupport.createTransactionBuilder("send chunk offset " + offset);
         updateProgress(builder, progress, true);
+        if (sound != null) {
+            CmfSounds.onProgress(progress);
+        }
         if (commandReply == CmfCommand.DATA_CHUNK_WRITE_FIRMWARE) {
             mSupport.sendFirmware(
                     "send firmware chunk",
                     commandReply,
-                    ArrayUtils.subarray(fwHelper.getBytes(), offset, offset + length)
+                    ArrayUtils.subarray(uploadBytes(), offset, offset + length)
             );
         } else {
             mSupport.sendData(
                     "send data chunk",
                     commandReply,
-                    ArrayUtils.subarray(fwHelper.getBytes(), offset, offset + length)
+                    ArrayUtils.subarray(uploadBytes(), offset, offset + length)
             );
         }
     }
@@ -265,6 +319,7 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
                 FaceStudio.onFailed("the watch rejected the finished upload (code " + payload[0] + ")");
             }
         }
+        soundFinished(payload[0]);
         // The transfer is over either way; a later install must be able to start.
         fwHelper = null;
     }
@@ -283,7 +338,9 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
 
     private void updateProgress(final TransactionBuilder builder, final int progressPercent, boolean ongoing) {
         final int uploadMessage;
-        if (fwHelper != null && fwHelper.isWatchface()) {
+        if (sound != null) {
+            uploadMessage = R.string.uploading;
+        } else if (fwHelper != null && fwHelper.isWatchface()) {
             uploadMessage = R.string.uploading_watchface;
         } else {
             uploadMessage = R.string.updating_firmware;
@@ -298,7 +355,7 @@ public class CmfDataUploader implements CmfCharacteristic.Handler {
 
     private void setDeviceBusy() {
         final GBDevice device = mSupport.getDevice();
-        device.setBusyTask(R.string.updating_firmware, mSupport.getContext());
+        device.setBusyTask(sound != null ? R.string.uploading : R.string.updating_firmware, mSupport.getContext());
         device.sendDeviceUpdateIntent(mSupport.getContext());
     }
 

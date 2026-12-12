@@ -860,6 +860,19 @@
             android:label="Widgets"
             android:exported="false" />
         <activity
+            android:name=".devices.cmfwatchpro.CmfSoundsActivity"
+            android:label="Sounds"
+            android:configChanges="orientation|screenSize|uiMode"
+            android:exported="false" />
+        <activity
+            android:name=".devices.cmfwatchpro.CmfMapsActivity"
+            android:label="Directions"
+            android:exported="false" />
+        <activity
+            android:name=".devices.cmfwatchpro.CmfColorsActivity"
+            android:label="Watch colours"
+            android:exported="false" />
+        <activity
             android:name=".activities.AboutActivity"
             android:label="@string/about_activity_title"
             android:parentActivityName=".activities.ControlCenterv2"

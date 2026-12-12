@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmf_watch_widget_label" translatable="false">Watch at a glance</string>
+    <string name="cmf_watch_widget_description" translatable="false">Battery, steps, heart rate, sleep, blood oxygen and stress</string>
+</resources>

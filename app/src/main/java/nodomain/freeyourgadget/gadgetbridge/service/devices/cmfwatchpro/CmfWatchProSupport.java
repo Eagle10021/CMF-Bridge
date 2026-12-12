@@ -71,6 +71,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.CannedMessagesSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.Contact;
 import nodomain.freeyourgadget.gadgetbridge.model.MusicSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.MusicStateSpec;
+import nodomain.freeyourgadget.gadgetbridge.model.NavigationInfoSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.WeatherMapper;
@@ -188,6 +189,8 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         }
 
         dataUploader = new CmfDataUploader(this);
+        CmfSounds.onConnectionReset();
+        CmfMaps.forget();
         FaceStudio.attach(getContext(), this);
 
         characteristicCommandRead = new CmfCharacteristic(btCharacteristicCommandRead, this);
@@ -411,6 +414,10 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
                 preferences.setHydrationReminder(phase2builder);
                 preferences.setActivityTypes(phase2builder);
                 preferences.setCallReminders(phase2builder);
+                final byte[] colors = CmfColors.onConnected(getContext());
+                if (colors != null) {
+                    sendCommand(phase2builder, CmfCommand.INTERFACE_COLORS, colors);
+                }
                 // TODO premature to mark as initialized?
                 phase2builder.setDeviceState(GBDevice.State.INITIALIZED);
                 phase2builder.queue();
@@ -778,6 +785,17 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         dataUploader.onInstallApp(uri);
     }
 
+    /** Sends a sound file to the watch; see {@link CmfSounds}. False when another transfer is running. */
+    public boolean sendSound(final byte[] data, final int newId) {
+        return dataUploader != null && dataUploader.sendSound(data, newId);
+    }
+
+    public void cancelSound() {
+        if (dataUploader != null) {
+            dataUploader.cancelSound();
+        }
+    }
+
     @Override
     public void onAppInfoReq() {
         super.onAppInfoReq(); // TODO onAppInfoReq
@@ -815,6 +833,15 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         }
 
         sendCommand("find device", CmfCommand.FIND_WATCH);
+    }
+
+    @Override
+    public void onSetNavigationInfo(final NavigationInfoSpec navigationInfoSpec) {
+        if (CmfMaps.getEnabled()) {
+            CmfMaps.onNavigation(navigationInfoSpec);
+        } else {
+            super.onSetNavigationInfo(navigationInfoSpec);
+        }
     }
 
     @Override

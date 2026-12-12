@@ -139,7 +139,6 @@ public class CmfActivitySampleProvider extends AbstractSampleProvider<CmfActivit
                 existingSample.setHeartRate(Math.max(sample.getHeartRate(), existingSample.getHeartRate()));
                 existingSample.setDistance(Math.max(Objects.requireNonNullElse(sample.getDistance(), -1), Objects.requireNonNullElse(existingSample.getDistance(), -1)));
                 existingSample.setCalories(Math.max(Objects.requireNonNullElse(sample.getCalories(), -1), Objects.requireNonNullElse(existingSample.getCalories(), -1)));
-                existingSample.setCalories(Math.max(sample.getHeartRate(), existingSample.getHeartRate()));
                 return existingSample;
             });
         }

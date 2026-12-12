@@ -32,7 +32,10 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -42,6 +45,8 @@ import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
 public class GoogleMapsNotificationHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GoogleMapsNotificationHandler.class);
+
+    private static final Pattern ARRIVAL_TIME = Pattern.compile("\\d{1,2}\\s?[:.h]\\s?\\d{2}(\\s?[AaPp]\\.?\\s?[Mm]\\.?)?");
 
     private boolean shouldSendNavigation = false;
 
@@ -1203,10 +1208,18 @@ public class GoogleMapsNotificationHandler {
 
             final String[] navLines = navLine.split("·");
             for (int i = 0; i < navLines.length; i++) navLines[i] = navLines[i].trim();
-            if (navLines.length < 3)
+            // Since 2026, Android 16 and later get a live update with a progress bar instead
+            final NavigationInfoSpec liveUpdate = notification.extras.getInt("android.progressMax", 0) > 0
+                    ? parseLiveUpdate(distance, navLine,
+                        Optional.ofNullable(notification.extras.get("android.shortCriticalText")).orElse("").toString(),
+                        notification.extras.getInt("android.progress", 0), notification.extras.getInt("android.progressMax", 0))
+                    : null;
+            if (liveUpdate == null && navLines.length < 3)
                 return false; // not in the format we expected - might be 'Shared with you' notification
+            if (liveUpdate != null && liveUpdate.getInstruction() == null)
+                return true; // working out a new route
             // navLines now has at least 3 elements
-            LOG.info("Google Maps notification: {},{},{},{},{}", instruction, distance, navLines[0], navLines[1], navLines[2]);
+            LOG.info("Google Maps notification: {},{},{}", instruction, distance, navLine);
             int matchedIcon = -1;
             // getLargeIcon only works in API 23+ - don't try and get icons on older devices
             Icon icon = notification.getLargeIcon();
@@ -1253,14 +1266,17 @@ public class GoogleMapsNotificationHandler {
                     knownImages.add(new IconType(255, pixelPack));
                 }
             }
-            final NavigationInfoSpec navInfo = new NavigationInfoSpec();
+            final NavigationInfoSpec navInfo = liveUpdate != null ? liveUpdate : new NavigationInfoSpec();
             if (matchedIcon >= 0)
                 navInfo.setNextAction(matchedIcon);
-            navInfo.setInstruction(instruction);
-            if (!distance.isBlank())
-                navInfo.setDistanceToTurn(distance);
-            if (navLines[2].contains("ETA"))
-                navInfo.setETA(navLines[2].replace("ETA", "").trim());
+            if (liveUpdate == null) {
+                navInfo.setInstruction(instruction);
+                if (!distance.isBlank())
+                    navInfo.setDistanceToTurn(distance);
+                navInfo.setDistanceToTarget(navLines[1]);
+                if (navLines[2].contains("ETA"))
+                    navInfo.setETA(navLines[2].replace("ETA", "").trim());
+            }
 
             LOG.info("Parsed navigation: {}", navInfo);
 
@@ -1269,6 +1285,34 @@ public class GoogleMapsNotificationHandler {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Reads the live update format, for example title "600 m · Slight right toward Nicholas St",
+     * sub text "Arrive 9:30 AM", critical text "600 m", progress in meters. The title has no distance
+     * at the start of a route and at the turn itself. The instruction is null while Maps is rerouting.
+     */
+    static NavigationInfoSpec parseLiveUpdate(final String title, final String subText, final String criticalText,
+                                              final int progress, final int progressMax) {
+        final NavigationInfoSpec navInfo = new NavigationInfoSpec();
+        String instruction = title.replace('\u00A0', ' ').trim();
+        final String distance = criticalText.replace('\u00A0', ' ').trim();
+        if (!distance.isEmpty() && instruction.startsWith(distance)) {
+            navInfo.setDistanceToTurn(distance);
+            instruction = instruction.substring(distance.length()).replaceFirst("^\\s*·\\s*", "");
+        }
+        final Matcher time = ARRIVAL_TIME.matcher(subText.replace('\u00A0', ' ').replace('\u202F', ' '));
+        if (!time.find())
+            return navInfo;
+        navInfo.setInstruction(instruction);
+        navInfo.setETA(time.group().trim());
+        final double left = Math.max(0, progressMax - progress);
+        final boolean miles = distance.endsWith("mi") || distance.endsWith("ft") || distance.endsWith("yd");
+        navInfo.setDistanceToTarget(miles ? String.format(Locale.ROOT, "%.1f mi", left / 1609.344)
+                : left < 1000 ? String.format(Locale.ROOT, "%d m", Math.round(left / 10) * 10)
+                : String.format(Locale.ROOT, "%.1f km", left / 1000));
+        navInfo.setCompletionPercent((int) (100L * Math.min(progress, progressMax) / progressMax));
+        return navInfo;
     }
 
     public boolean handleRemove(final StatusBarNotification sbn) {

@@ -11,17 +11,28 @@ accepted). Output is the same image with only these changes:
   * every checksum layer is repaired: the app's ACTH sums, TEMP.bin's ota.xml entry, and the
     data and header CRCs of both the nested TEMP.bin container and the outer image.
 
-Requires fwkit from cmf-watch-utils (https://github.com/fmctools/cmf-watch-utils) and Pillow.
+With --sounds the app also gets a small sound player (sound_hooks.py, sound_player.c) that lets
+CMF Bridge replace the alarm, message, call, reminder and find-my-watch sounds at any time,
+without flashing again. With --maps it gets a directions screen (maps_hooks.py, maps_screen.c)
+that CMF Bridge fills while a navigation app is running. With --theme the phone can choose the
+interface's colours (theme_hooks.py, theme.c).
+
+Requires fwkit from cmf-watch-utils (https://github.com/fmctools/cmf-watch-utils) and Pillow;
+--sounds, --maps and --theme also need the ziglang package (a C compiler).
 
 usage:
   uv run --project CMF_WATCH_UTILS --with pillow python build_widget_firmware.py \\
-      STOCK.bin OUT.bin [--art DIR] [--res BT_WATCH.res] [--preview DIR]
+      STOCK.bin OUT.bin [--art DIR] [--res BT_WATCH.res] [--preview DIR] [--sounds] [--maps] [--hide APP,APP] [--theme]
 
   --art DIR      1.png ... 5.png to use instead of the built-in plain theme
                  (1 wide pill 344x166, 2 grey circle, 3 grey square, 4 red circle, 5 red square,
                  166x166 each; anything outside the shape is cut to black)
   --res FILE     a finished bt_watch.res of the stock size, used as is
   --preview DIR  saves the five backgrounds as PNG files to look at before flashing
+  --sounds       adds the replaceable-sound hooks (add --with ziglang to the command)
+  --maps         adds the directions screen (add --with ziglang to the command)
+  --hide LIST    hides up to 6 apps from the watch's app menu (menu_hooks.py has the names)
+  --theme        lets the phone choose the interface's colours (add --with ziglang to the command)
 """
 import argparse
 import hashlib
@@ -196,7 +207,7 @@ def set_res_version(img):
     img.xml = (xml[:j] + new + xml[j + len(old):]).encode()
 
 
-def build(stock_path, out_path, res_bytes):
+def build(stock_path, out_path, res_bytes, sounds=False, maps=False, hide=(), theme=False):
     img = Image.open(stock_path)
     old = img.decompressed("res.bin")
     files = sdfs.unpack(old)
@@ -211,6 +222,18 @@ def build(stock_path, out_path, res_bytes):
     assert stock_app[APP_RES_VERSION] == STOCK_RES_VERSION, "unexpected app.bin"
     app = bytearray(stock_app)
     app[APP_RES_VERSION] = NEW_RES_VERSION
+    if sounds:
+        import sound_hooks
+        app = sound_hooks.add_sounds(app)
+    if maps:
+        import maps_hooks
+        app = maps_hooks.add_maps(app)
+    if hide:
+        import menu_hooks
+        app = menu_hooks.hide_apps(app, hide)
+    if theme:
+        import theme_hooks
+        app = theme_hooks.add_theme(app, res_bytes)
     app = acth_fix(bytes(app), stock_app)
     replace_app(img, app)
     img.save(out_path)
@@ -225,13 +248,15 @@ def build(stock_path, out_path, res_bytes):
     assert sdfs.unpack(chk.decompressed("res.bin"))["bt_watch.res"] == res_bytes
     assert data_crc_ok(sealed) and data_crc_ok(chk.decompressed("TEMP.bin")), "stale AOTA data CRC"
     changed = sum(x != y for x, y in zip(app, stock_app))
-    print(f"app.bin: {changed} bytes differ from stock (res version byte + 2 checksums); res.bin version {NEW_RES_VERSION:#x}")
+    print(f"app.bin: {changed} stock bytes changed, {len(app) - len(stock_app)} added; res.bin version {NEW_RES_VERSION:#x}")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("stock"); p.add_argument("out")
     p.add_argument("--art"); p.add_argument("--res"); p.add_argument("--preview")
+    p.add_argument("--sounds", action="store_true"); p.add_argument("--maps", action="store_true")
+    p.add_argument("--hide", default=""); p.add_argument("--theme", action="store_true")
     a = p.parse_args()
 
     with open(a.stock, "rb") as f:
@@ -249,7 +274,7 @@ def main():
             for k, img in art.items():
                 img.save(f"{a.preview}/widget{k}.png")
         res_bytes = themed_res(stock_res, art)
-    build(a.stock, a.out, res_bytes)
+    build(a.stock, a.out, res_bytes, a.sounds, a.maps, [n.strip() for n in a.hide.split(",") if n.strip()], a.theme)
     print(f"wrote {a.out}")
 
 

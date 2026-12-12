@@ -148,3 +148,12 @@ main { grid-template-columns: 220px 1fr 330px; }
 .pickslot small { font-size: 11px; color: var(--muted); }
 .pickslot i { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 11px; color: var(--muted); padding: 2px 4px; border-radius: 6px; }
 .pickslot i:hover { background: #ffffff1a; color: var(--pink2); }
+
+#mapsDialog, #colorsDialog { width: min(820px, 94vw); }
+.mapsbody { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+#mapsCanvas, #colorsCanvas { width: 300px; height: 300px; border-radius: 50%; box-shadow: 0 0 0 6px #2b2930; }
+.mapsbody .chips { margin: 6px 0 14px; }
+#mapsColors, #colorsInputs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+#mapsColors label, #colorsInputs label { flex-direction: row; align-items: center; justify-content: space-between; margin: 2px 0; }
+#mapsColors input, #colorsInputs input { padding: 2px; width: 56px; height: 32px; }
+@media (max-width: 720px) { .mapsbody { grid-template-columns: 1fr; justify-items: center; } }
