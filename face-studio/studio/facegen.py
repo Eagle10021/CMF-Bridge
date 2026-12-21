@@ -31,13 +31,13 @@ DEFAULT_FONT = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
 
 SOURCES = {
     "hour": (0x01, 24), "hour12": (0x01, 12), "hour24": (0x04, 24), "minute": (0x0B, 60), "second": (0x0F, 60),
-    "month": (0x15, 12), "day": (0x17, 31), "weekday": (0x18, 7), "battery": (0x24, 100),
+    "month": (0x16, 12), "day": (0x17, 31), "weekday": (0x18, 7), "battery": (0x24, 100),
 }
 WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
 # hand angle sources (second 0x12 sweeps smoothly); every stock hand declares max 60
 HAND_SOURCES = {"hour": 0x0A, "minute": 0x0E, "second": 0x12, "second_tick": 0x0F}
 # picture switchers: the firmware shows images[value % count]
-PICK_SOURCES = {"weekday": (0x18, 7), "month": (0x15, 12), "ampm": (0x13, 2), "hour": (0x01, 12)}
+PICK_SOURCES = {"weekday": (0x18, 7), "month": (0x16, 12), "ampm": (0x13, 2), "hour": (0x01, 12)}
 
 
 def data_image(url):
