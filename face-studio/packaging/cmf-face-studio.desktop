@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CMF Face Studio
+GenericName=Watch Face Editor
+Comment=Design and send watch faces to CMF watches
+Exec=AppRun
+Icon=cmf-face-studio
+Terminal=false
+Categories=Graphics;
+StartupWMClass=cmf-face-studio

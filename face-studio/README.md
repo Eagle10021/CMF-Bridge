@@ -9,6 +9,13 @@ Custom watch faces for the CMF Watch Pro 2 (firmware 1.0.0.73).
   earlier Face Sender app was replaced by it.
 - **tools/**: helpers, such as building the stock face catalogue.
 
+## AppImage
+
+`tools/build_appimage.sh` builds a single-file `CMF_Face_Studio-x86_64.AppImage`. On first run it downloads the stock
+base face from the FMC project and adds a menu entry. Saved work goes in `~/.local/share/face-studio`. It does not
+include the emulator preview. It uses the system's GTK 3 and WebKitGTK 4.1 for its own window, or the browser if those
+are missing.
+
 ## Running the studio
 
 ```

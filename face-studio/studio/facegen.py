@@ -26,7 +26,7 @@ from fwkit import wfdl  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 SIZE = 466
-BASE = HERE / "base" / "Combo-366.bin"
+BASE = Path(os.environ.get("FACE_STUDIO_DATA") or HERE) / "base" / "Combo-366.bin"
 DEFAULT_FONT = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
 
 SOURCES = {

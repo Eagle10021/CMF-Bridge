@@ -23,7 +23,8 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
-PROJECTS = HERE.parent / "projects"
+DATA = Path(os.environ.get("FACE_STUDIO_DATA") or HERE.parent)                                    # where saved work goes
+PROJECTS = DATA / "projects"
 UTILS = Path(os.environ.get("CMF_WATCH_UTILS") or Path.home() / ".local/share/cmf-watch-utils")
 # Launched from the app menu, PATH lacks ~/.local/bin, so uv is looked up there too.
 UV = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
@@ -41,7 +42,7 @@ TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".p
          ".svg": "image/svg+xml", ".json": "application/json"}
 emu_lock = threading.Lock()
 
-RUNS = HERE.parent / "runs"
+RUNS = DATA / "runs"
 
 
 def decode_layout(body):
@@ -68,6 +69,9 @@ def emulate(blob):
     """Renders a face on the watch firmware in the local emulator and returns a PNG."""
     import shutil
     import time
+    if not (UTILS / "runtime").is_dir() or not (UTILS / "fixtures").is_dir():
+        raise RuntimeError("preview needs the cmf-watch-utils emulator, which is not set up; "
+                           "faces can still be downloaded and sent without it")
     with emu_lock:
         RUNS.mkdir(exist_ok=True)
         face = RUNS / "studio.bin"

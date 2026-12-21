@@ -1,0 +1,43 @@
+#!/bin/sh
+# Starts Face Studio from the AppImage. Saved work, the base face and logs live in ~/.local/share/face-studio.
+HERE=$(dirname "$(readlink -f "$0")")
+DATA=${FACE_STUDIO_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/face-studio}
+PY=$HERE/python/bin/python3
+export FACE_STUDIO_DATA="$DATA" FACE_STUDIO_PYTHON="$PY" PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$DATA/base" "$DATA/projects"
+
+say() { echo "$1"; command -v notify-send >/dev/null && notify-send "CMF Face Studio" "$1"; }
+
+# The base face is Nothing's file, so it is downloaded on first run and not shipped.
+BASE=$DATA/base/Combo-366.bin
+if [ ! -f "$BASE" ]; then
+    say "Downloading the base watch face (first run only)"
+    "$PY" "$HERE/fetch_base.py" "$BASE" || { say "Could not download the base face. Check the connection and try again."; exit 1; }
+fi
+
+# Menu entry and icon, so the AppImage file only has to be opened by hand once.
+if [ -n "$APPIMAGE" ]; then
+    apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+    icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps
+    entry=$apps/cmf-face-studio.desktop
+    if [ ! -f "$entry" ] || grep -q "^X-FaceStudio-AppImage=" "$entry"; then
+        mkdir -p "$apps" "$icons"
+        cp "$HERE/cmf-face-studio.svg" "$icons/"
+        sed "s|^Exec=.*|Exec=\"$APPIMAGE\"|" "$HERE/cmf-face-studio.desktop" > "$entry"
+        echo "X-FaceStudio-AppImage=$APPIMAGE" >> "$entry"
+    fi
+fi
+
+# A window of its own if the system has GTK and WebKit, otherwise the default browser.
+if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import gi; gi.require_version("Gtk","3.0"); gi.require_version("WebKit2","4.1"); from gi.repository import WebKit2' 2>/dev/null; then
+    exec /usr/bin/python3 "$HERE/studio/app.py"
+fi
+URL=http://127.0.0.1:47190/
+if ! "$PY" -c 'import socket,sys; sys.exit(socket.socket().connect_ex(("127.0.0.1",47190)) != 0)'; then
+    (cd "$HERE/studio" && exec "$PY" server.py) >"$DATA/server.log" 2>&1 &
+    server=$!
+    sleep 2
+fi
+xdg-open "$URL"
+# The server runs as long as this does; the AppImage stays mounted with it.
+[ -n "$server" ] && wait "$server"
