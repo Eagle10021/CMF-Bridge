@@ -13,10 +13,11 @@ Custom watch faces for the CMF Watch Pro 2 (firmware 1.0.0.73).
 
 ```
 cd studio
-uv run --project ~/Claude\ Chats/cmf-watch-utils python server.py
+uv run --project ~/.local/share/cmf-watch-utils python server.py
 ```
 
-Needs cmf-watch-utils set up with its emulator runtime, and a stock base face in
+Needs [cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils) in `~/.local/share/cmf-watch-utils` (or set
+`CMF_WATCH_UTILS` to its folder), its emulator runtime for previews, and a stock base face in
 `studio/base/` (not included: it is Nothing's file). Local settings live in `~/.config/face-studio/config.json`
 (`watch_address`, `nextdns_profile`); the NextDNS key sits beside it in `nextdns.key`.
 

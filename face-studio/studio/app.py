@@ -21,7 +21,7 @@ from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 HERE = Path(__file__).resolve().parent
 PORT = 47190
 URL = f"http://127.0.0.1:{PORT}/"
-VENV_PY = Path.home() / "Claude Chats" / "cmf-watch-utils" / ".venv" / "bin" / "python3"
+VENV_PY = Path(os.environ.get("CMF_WATCH_UTILS") or Path.home() / ".local/share/cmf-watch-utils") / ".venv/bin/python3"
 
 
 def listening():

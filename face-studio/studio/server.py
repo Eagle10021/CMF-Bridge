@@ -6,6 +6,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import urllib.parse
 import re
 import shutil
@@ -23,7 +24,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 PROJECTS = HERE.parent / "projects"
-UTILS = Path.home() / "Claude Chats" / "cmf-watch-utils"
+UTILS = Path(os.environ.get("CMF_WATCH_UTILS") or Path.home() / ".local/share/cmf-watch-utils")
 # Launched from the app menu, PATH lacks ~/.local/bin, so uv is looked up there too.
 UV = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
 def _watch_address():

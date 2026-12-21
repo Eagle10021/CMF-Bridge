@@ -14,12 +14,13 @@ layout = {"name": str, "main": {"background": PNG bytes, "widgets": [...]},
           "aod": {"background": PNG bytes, "widgets": [...]} or None}
 """
 import io
+import os
 import struct
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FWKIT = Path.home() / "Claude Chats" / "cmf-watch-utils" / "tooling" / "src"
+FWKIT = Path(os.environ.get("CMF_WATCH_UTILS") or Path.home() / ".local/share/cmf-watch-utils") / "tooling/src"
 sys.path.insert(0, str(FWKIT))
 from fwkit import wfdl  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402

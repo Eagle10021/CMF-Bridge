@@ -9,12 +9,13 @@ usage: make_stock_assets.py FMC_REPO_DIR
 import base64
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(Path.home() / "Claude Chats" / "cmf-watch-utils" / "tooling" / "src"))
+sys.path.insert(0, str(Path(os.environ.get("CMF_WATCH_UTILS") or Path.home() / ".local/share/cmf-watch-utils") / "tooling/src"))
 from fwkit import wfdl  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
