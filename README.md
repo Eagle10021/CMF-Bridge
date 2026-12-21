@@ -71,6 +71,11 @@ Everything else Gadgetbridge offers still works. CMF Bridge installs as its own 
 
 <img src="docs/screenshots/face-studio.png" alt="Face Studio editor with the watch canvas, elements and layers">
 
+> [!CAUTION]
+> **Do not flash the firmware from [`firmware/`](firmware/README.md) onto a CMF Watch 3 Pro.** It is built for the
+> CMF Watch Pro 2 (firmware 1.0.0.73) only, and could leave any other watch unable to start. The app itself does
+> not need modified firmware to install watch faces.
+
 ## What's in this repository
 
 | Path | What it is |
