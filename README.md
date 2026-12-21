@@ -91,7 +91,7 @@ Everything else Gadgetbridge offers still works. CMF Bridge installs as its own 
 
 1. **Free the watch from Nothing X.** In Nothing X, remove the watch. Then, in Android's Bluetooth settings, forget
    it. The watch only talks to one app at a time.
-2. **Install CMF Bridge** (see [Building](#building)) and open it.
+2. **Install CMF Bridge.** Download the APK from the [releases page](https://github.com/Eagle10021/CMF-Bridge/releases/latest), or build it (see [Building](#building)), and open it.
 3. **Add the watch.** Tap **+** on the Devices tab and pick the watch. CMF Bridge reads the watch's pairing key
    itself, so there is no code to type.
 4. **Grant permissions.** It needs notifications, nearby devices, and location. For weather, choose "Allow all the
@@ -186,20 +186,81 @@ work alongside it.
 
 ## Face Studio
 
-`face-studio/` is a drag-and-drop editor for Watch Pro 2 faces (firmware 1.0.0.73) that runs on Linux:
+Face Studio is a drag-and-drop editor for watch faces that runs on Linux. It is in [`face-studio/`](face-studio/README.md).
+It keeps a gallery of saved faces, opens existing face files as editable copies, and sends finished faces to CMF Bridge.
 
-- previews faces on the real watch firmware in an emulator,
-- keeps a gallery of saved faces,
-- opens existing face files as editable copies,
-- sends finished faces to CMF Bridge.
+### Install
 
-It opens in its own window (`face-studio/studio/app.py`, GTK and WebKit) and serves the editor on
-`127.0.0.1:47190`. It needs [cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils) with its emulator
-runtime, and a stock base face in `face-studio/studio/base/`. See [face-studio/README.md](face-studio/README.md).
+1. Download `CMF_Face_Studio-x86_64.AppImage` from the [releases page](https://github.com/Eagle10021/CMF-Bridge/releases)
+   (the release called "CMF Bridge + Face Studio" also has the Android app).
+2. Make it executable and open it:
+   ```
+   chmod +x CMF_Face_Studio-x86_64.AppImage
+   ./CMF_Face_Studio-x86_64.AppImage
+   ```
+3. The first run downloads Nothing's stock base face from the FMC project (it is not shipped here) and adds a menu entry
+   with an icon. Saved faces live in `~/.local/share/face-studio`, so updating the AppImage keeps them.
 
-**Sending to the watch.** In CMF Bridge, open **Watch faces** and tap **Copy token** on the Face Studio card. In the
-studio, open **Send to watch** and enter the phone's address and the token. The phone listens on port 47191, which
-is meant to be reached over a private network such as Tailscale. Every request except `/ping` needs the token.
+It opens in its own window when the system has GTK 3 and WebKitGTK 4.1 (on Arch: `python-gobject` and
+`webkit2gtk-4.1`), and in the browser otherwise. Fonts come from `/usr/share/fonts` and `~/.local/share/fonts`
+(`.ttf` and `.otf` only); restart the studio after adding fonts.
+
+### Getting a face onto the watch
+
+**Without linking anything:** press **Download .bin**, copy the file to the phone, and add it under **Watch faces** in
+CMF Bridge.
+
+**Straight from the studio:** the phone and the computer must be on the same Wi-Fi, with CMF Bridge open and the watch
+connected.
+
+1. On the phone, open **Watch faces** in CMF Bridge and tap **Copy token** on the **Face Studio** card. Move the token
+   to the computer.
+2. Find the phone's IP address (Android Settings, Wi-Fi, your network). It looks like `192.168.1.23`.
+3. In the studio, click **Send to watch** and keep **Phone app** selected under **Send through**.
+4. Set **Phone address** to `http://` followed by the phone's IP and `:47191`, for example `http://192.168.1.23:47191`.
+   Paste the token into **Phone token**.
+5. Click **Load from phone**. The faces on the watch appear; if they do, the link works.
+6. Pick the face to replace and press **Send**. Keep CMF Bridge open until it finishes.
+
+If **Load from phone** fails, check the address and that both devices are on the same network (a guest network or
+"AP isolation" on the router blocks it). The connection is not encrypted and is meant for a home network or a private
+network such as Tailscale. Every request except `/ping` needs the token.
+
+### Emulator preview (optional)
+
+The AppImage does not include the **Preview in emulator** button's emulator. To add it, set up
+[cmf-watch-utils](https://github.com/fmctools/cmf-watch-utils) in `~/.local/share/cmf-watch-utils` (or set
+`CMF_WATCH_UTILS`). On Arch:
+
+```
+sudo pacman -S --needed git git-lfs uv glib2 pixman dtc libpulse arm-none-eabi-gdb
+git lfs install
+git clone https://github.com/fmctools/cmf-watch-utils ~/.local/share/cmf-watch-utils
+cd ~/.local/share/cmf-watch-utils && uv sync --locked
+mkdir -p runtime
+base=https://github.com/fmctools/cmf-watch-utils/releases/download/emulator-v0.1.0-preview.12
+for f in cmf-emulator-linux-x64 cmf-emulator-wp2-rom; do curl -L $base/$f.tar.gz | tar -xz -C runtime --strip-components 1; done
+curl -L -o runtime/nand_id_all.bin https://raw.githubusercontent.com/lvgl/lv_port_actions_technology/26f51e584940d5b141cd1d09d2629d69b595f579/action_technology_sdk/zephyr/tools/prebuilt/leopard/common/bin/nand_id_all.bin
+uv run cmf-watch-utils emu prepare-fixtures --fixtures fixtures --stock dumps/binaries/firmware/JX402_V1.0.0.73.bin --nand-id runtime/nand_id_all.bin --qemu runtime/qemu-system-arm --rom runtime/compat.bin --provisioner runtime --gdb arm-none-eabi-gdb
+```
+
+The preview shows a virtual Watch Pro 2 and takes about 25 seconds.
+
+### Watch 3 Pro
+
+Faces were made for the Watch Pro 2. The same faces display correctly on a virtual Watch 3 Pro, and the 3 Pro takes
+faces over Bluetooth the same way, but CMF Bridge and Face Studio have not been tried on a real 3 Pro. **Do not flash
+the firmware from [`firmware/`](firmware/README.md) onto a 3 Pro.** The app itself does not need modified firmware.
+
+### Running from source
+
+`face-studio/studio/app.py` opens the window and `server.py` serves the editor on `127.0.0.1:47190`. They need
+cmf-watch-utils as above, and the base face in `face-studio/studio/base/Combo-366.bin`. See
+[face-studio/README.md](face-studio/README.md).
+
+### The phone's side
+
+The phone listens on port 47191 for these requests (all but `/ping` need the token):
 
 | Request | Does |
 |---|---|
